@@ -1,0 +1,185 @@
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+from typing import Dict, List, Optional, Union
+
+import boto3
+import phonenumbers
+from aws_lambda_typing import context as lambda_context
+
+from .constants import *
+
+METRICS_NAMESPACE = "MathPracs/WebApp"
+cloudwatch_client = boto3.client('cloudwatch')
+
+
+def emit_metric(metric_name: str, reason: str) -> None:
+    try:
+        cloudwatch_client.put_metric_data(
+            Namespace=METRICS_NAMESPACE,
+            MetricData=[{
+                'MetricName': metric_name,
+                'Dimensions': [{'Name': 'Reason', 'Value': reason}],
+                'Value': 1,
+                'Unit': 'Count'
+            }]
+        )
+    except Exception as e:
+        print(f"Failed to emit metric {metric_name}/{reason}: {e}")
+
+
+def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context: lambda_context.Context) -> Dict[str, Union[str, int, Dict[str, str]]]:
+    try:
+        body = json.loads(event.get(EVENT_KEY_BODY) or '{}')
+        parsed_phone_number = parse_phone_number(body.get(BODY_KEY_PHONE_NUMBER))
+        if not parsed_phone_number:
+            return build_response(HTTP_STATUS_BAD_REQUEST, {RESPONSE_KEY_MESSAGE: MESSAGE_INVALID_PHONE_NUMBER})
+
+        code = str(body.get(BODY_KEY_CODE) or '')
+        if not code:
+            return build_response(HTTP_STATUS_UNAUTHORIZED, {RESPONSE_KEY_MESSAGE: MESSAGE_CODE_DID_NOT_WORK})
+
+        username = phonenumbers.format_number(parsed_phone_number, phonenumbers.PhoneNumberFormat.E164).lstrip('+')
+
+        dynamodb = boto3.resource(AWS_SERVICE_DYNAMODB)
+        students_metadata_table = dynamodb.Table(os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME))
+
+        try:
+            students_metadata = scan_all_items_from_db(students_metadata_table)
+        except Exception as e:
+            print(f"Failed to scan students metadata table: {e}")
+            emit_metric("StudentInfoDDB", "MetadataScanException")
+            raise
+
+        if not any(username in student.get(DYNAMODB_KEY_PHONE_NUMBERS, {}) for student in students_metadata):
+            print("Login code verification attempted for an unregistered number")
+            return build_response(HTTP_STATUS_NOT_FOUND, {RESPONSE_KEY_MESSAGE: MESSAGE_NOT_REGISTERED})
+
+        user_pool_id = os.environ.get(ENV_USER_POOL_ID)
+        user_pool_client_id = os.environ.get(ENV_USER_POOL_CLIENT_ID)
+        cognito_client = boto3.client(AWS_SERVICE_COGNITO_IDP)
+
+        try:
+            ensure_cognito_user_exists(cognito_client, user_pool_id, username)
+        except Exception as e:
+            print(f"Failed to create Cognito user: {e}")
+            emit_metric("CognitoFailure", "CreateUserFailed")
+            raise
+
+        client_secret = get_client_secret(cognito_client, user_pool_id, user_pool_client_id)
+        secret_hash = compute_secret_hash(client_secret, user_pool_client_id, username)
+
+        try:
+            authentication_result = log_in_with_code(cognito_client, user_pool_id, user_pool_client_id, username, secret_hash, code)
+        except cognito_client.exceptions.NotAuthorizedException:
+            authentication_result = None
+        except cognito_client.exceptions.UserLambdaValidationException as e:
+            print(f"Cognito auth challenge trigger failed: {e}")
+            emit_metric("CognitoFailure", "AuthChallengeTriggerFailed")
+            raise
+
+        if not authentication_result:
+            print("Login code rejected")
+            return build_response(HTTP_STATUS_UNAUTHORIZED, {RESPONSE_KEY_MESSAGE: MESSAGE_CODE_DID_NOT_WORK})
+
+        print("Login code approved")
+        return build_response(HTTP_STATUS_OK, {
+            RESPONSE_KEY_ID_TOKEN: authentication_result[COGNITO_RESPONSE_KEY_ID_TOKEN],
+            RESPONSE_KEY_ACCESS_TOKEN: authentication_result[COGNITO_RESPONSE_KEY_ACCESS_TOKEN],
+            RESPONSE_KEY_REFRESH_TOKEN: authentication_result[COGNITO_RESPONSE_KEY_REFRESH_TOKEN],
+            RESPONSE_KEY_EXPIRES_IN: authentication_result[COGNITO_RESPONSE_KEY_EXPIRES_IN]
+        })
+
+    except Exception as e:
+        print(f"Error: {str(e)}")
+        emit_metric("UnknownFailures", "UnhandledException")
+        return build_response(HTTP_STATUS_SERVER_ERROR, {RESPONSE_KEY_MESSAGE: MESSAGE_UNKNOWN_ERROR})
+
+
+def build_response(status_code: int, body: Dict[str, Union[str, int]]) -> Dict[str, Union[str, int, Dict[str, str]]]:
+    return {
+        'statusCode': status_code,
+        'headers': {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': os.environ.get(ENV_ALLOWED_ORIGIN)
+        },
+        'body': json.dumps(body)
+    }
+
+
+def parse_phone_number(phone_number: Optional[str]) -> Optional[phonenumbers.PhoneNumber]:
+    try:
+        parsed_phone_number = phonenumbers.parse(phone_number or '', None)
+    except phonenumbers.NumberParseException:
+        return None
+    return parsed_phone_number if phonenumbers.is_valid_number(parsed_phone_number) else None
+
+
+def ensure_cognito_user_exists(cognito_client, user_pool_id: str, username: str) -> None:
+    try:
+        cognito_client.admin_get_user(UserPoolId=user_pool_id, Username=username)
+        return
+    except cognito_client.exceptions.UserNotFoundException:
+        pass
+
+    cognito_client.admin_create_user(
+        UserPoolId=user_pool_id,
+        Username=username,
+        MessageAction=COGNITO_MESSAGE_ACTION_SUPPRESS
+    )
+    cognito_client.admin_set_user_password(
+        UserPoolId=user_pool_id,
+        Username=username,
+        Password=secrets.token_urlsafe(UNUSED_PASSWORD_RANDOM_BYTES) + UNUSED_PASSWORD_COMPLEXITY_SUFFIX,
+        Permanent=True
+    )
+    print("Created Cognito user")
+
+
+def get_client_secret(cognito_client, user_pool_id: str, user_pool_client_id: str) -> str:
+    response = cognito_client.describe_user_pool_client(UserPoolId=user_pool_id, ClientId=user_pool_client_id)
+    return response[COGNITO_RESPONSE_KEY_USER_POOL_CLIENT][COGNITO_RESPONSE_KEY_CLIENT_SECRET]
+
+
+def compute_secret_hash(client_secret: str, user_pool_client_id: str, username: str) -> str:
+    digest = hmac.new(client_secret.encode(), (username + user_pool_client_id).encode(), hashlib.sha256).digest()
+    return base64.b64encode(digest).decode()
+
+
+def log_in_with_code(cognito_client, user_pool_id: str, user_pool_client_id: str, username: str, secret_hash: str, code: str) -> Optional[Dict[str, Union[str, int]]]:
+    initiate_response = cognito_client.admin_initiate_auth(
+        UserPoolId=user_pool_id,
+        ClientId=user_pool_client_id,
+        AuthFlow=COGNITO_AUTH_FLOW_CUSTOM,
+        AuthParameters={
+            COGNITO_AUTH_PARAMETER_USERNAME: username,
+            COGNITO_AUTH_PARAMETER_SECRET_HASH: secret_hash
+        }
+    )
+    challenge_response = cognito_client.admin_respond_to_auth_challenge(
+        UserPoolId=user_pool_id,
+        ClientId=user_pool_client_id,
+        ChallengeName=COGNITO_CHALLENGE_NAME_CUSTOM,
+        Session=initiate_response[COGNITO_RESPONSE_KEY_SESSION],
+        ChallengeResponses={
+            COGNITO_AUTH_PARAMETER_USERNAME: username,
+            COGNITO_CHALLENGE_RESPONSE_ANSWER: code,
+            COGNITO_AUTH_PARAMETER_SECRET_HASH: secret_hash
+        }
+    )
+    return challenge_response.get(COGNITO_RESPONSE_KEY_AUTHENTICATION_RESULT)
+
+
+def scan_all_items_from_db(table) -> List[Dict]:
+    db_items = []
+    response = table.scan()
+    db_items.extend(response.get('Items', []))
+
+    while 'LastEvaluatedKey' in response:
+        response = table.scan(ExclusiveStartKey=response['LastEvaluatedKey'])
+        db_items.extend(response.get('Items', []))
+
+    return db_items

@@ -1,0 +1,128 @@
+import json
+import os
+from typing import Dict, List, Optional, Union
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
+
+import boto3
+import phonenumbers
+from aws_lambda_typing import context as lambda_context
+from twilio.rest import Client
+from twilio.base.exceptions import TwilioRestException
+
+from .constants import *
+
+METRICS_NAMESPACE = "MathPracs/WebApp"
+cloudwatch_client = boto3.client('cloudwatch')
+
+
+def emit_metric(metric_name: str, reason: str) -> None:
+    try:
+        cloudwatch_client.put_metric_data(
+            Namespace=METRICS_NAMESPACE,
+            MetricData=[{
+                'MetricName': metric_name,
+                'Dimensions': [{'Name': 'Reason', 'Value': reason}],
+                'Value': 1,
+                'Unit': 'Count'
+            }]
+        )
+    except Exception as e:
+        print(f"Failed to emit metric {metric_name}/{reason}: {e}")
+
+
+def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context: lambda_context.Context) -> Dict[str, Union[str, int, Dict[str, str]]]:
+    try:
+        body = json.loads(event.get(EVENT_KEY_BODY) or '{}')
+        parsed_phone_number = parse_phone_number(body.get(BODY_KEY_PHONE_NUMBER))
+        if not parsed_phone_number:
+            return build_response(HTTP_STATUS_BAD_REQUEST, MESSAGE_INVALID_PHONE_NUMBER)
+
+        e164_phone_number = phonenumbers.format_number(parsed_phone_number, phonenumbers.PhoneNumberFormat.E164)
+        ddb_phone_number = e164_phone_number.lstrip('+')
+
+        dynamodb = boto3.resource(AWS_SERVICE_DYNAMODB)
+        students_metadata_table = dynamodb.Table(os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME))
+
+        try:
+            students_metadata = scan_all_items_from_db(students_metadata_table)
+        except Exception as e:
+            print(f"Failed to scan students metadata table: {e}")
+            emit_metric("StudentInfoDDB", "MetadataScanException")
+            raise
+
+        if not any(ddb_phone_number in student.get(DYNAMODB_KEY_PHONE_NUMBERS, {}) for student in students_metadata):
+            print("Login code requested for an unregistered number")
+            return build_response(HTTP_STATUS_NOT_FOUND, MESSAGE_NOT_REGISTERED)
+
+        secrets = get_secrets(os.environ.get(ENV_SECRETS_ARN))
+        twilio_client = Client(secrets[SECRET_KEY_TWILIO_ACCOUNT_SID], secrets[SECRET_KEY_TWILIO_AUTH_TOKEN])
+
+        try:
+            send_verification_code(twilio_client, os.environ.get(ENV_VERIFY_SERVICE_SID), e164_phone_number)
+        except TwilioRestException as e:
+            if e.code == TWILIO_ERROR_CODE_MAX_SEND_ATTEMPTS:
+                print("Twilio Verify send limit reached")
+                return build_response(HTTP_STATUS_TOO_MANY_REQUESTS, MESSAGE_LIMIT_EXCEEDED)
+            print(f"Failed to send verification code: {e}")
+            emit_metric("APIFailure", "TwilioVerificationSendFailed")
+            raise
+
+        print("Login code sent")
+        display_phone_number = phonenumbers.format_number(parsed_phone_number, phonenumbers.PhoneNumberFormat.INTERNATIONAL)
+        return build_response(HTTP_STATUS_OK, MESSAGE_CODE_SENT.format(phone_number=display_phone_number))
+
+    except Exception as e:
+        print(f"Error: {str(e)}")
+        emit_metric("UnknownFailures", "UnhandledException")
+        return build_response(HTTP_STATUS_SERVER_ERROR, MESSAGE_UNKNOWN_ERROR)
+
+
+def build_response(status_code: int, message: str) -> Dict[str, Union[str, int, Dict[str, str]]]:
+    return {
+        'statusCode': status_code,
+        'headers': {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': os.environ.get(ENV_ALLOWED_ORIGIN)
+        },
+        'body': json.dumps({RESPONSE_KEY_MESSAGE: message})
+    }
+
+
+def parse_phone_number(phone_number: Optional[str]) -> Optional[phonenumbers.PhoneNumber]:
+    try:
+        parsed_phone_number = phonenumbers.parse(phone_number or '', None)
+    except phonenumbers.NumberParseException:
+        return None
+    return parsed_phone_number if phonenumbers.is_valid_number(parsed_phone_number) else None
+
+
+def get_secrets(secrets_arn: str) -> Dict[str, str]:
+    client = boto3.client(AWS_SERVICE_SECRETSMANAGER)
+    response = client.get_secret_value(SecretId=secrets_arn)
+    return json.loads(response['SecretString'])
+
+
+def is_transient_twilio_error(e: Exception) -> bool:
+    if not isinstance(e, TwilioRestException):
+        return False
+    return e.status == HTTP_STATUS_SERVICE_UNAVAILABLE or (e.status == HTTP_STATUS_TOO_MANY_REQUESTS and e.code == TWILIO_ERROR_CODE_TOO_MANY_CONCURRENT_REQUESTS)
+
+
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), retry=retry_if_exception(is_transient_twilio_error))
+def send_verification_code(twilio_client: Client, verify_service_sid: str, phone_number: str) -> None:
+    twilio_client.verify.v2.services(verify_service_sid).verifications.create(
+        to=phone_number,
+        channel=TWILIO_CHANNEL_SMS
+    )
+
+
+def scan_all_items_from_db(table) -> List[Dict]:
+    db_items = []
+    response = table.scan()
+    db_items.extend(response.get('Items', []))
+
+    while 'LastEvaluatedKey' in response:
+        response = table.scan(ExclusiveStartKey=response['LastEvaluatedKey'])
+        db_items.extend(response.get('Items', []))
+
+    return db_items
