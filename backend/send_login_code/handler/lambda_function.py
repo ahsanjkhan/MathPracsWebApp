@@ -71,7 +71,7 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
         twilio_client = Client(secrets[SECRET_KEY_TWILIO_ACCOUNT_SID], secrets[SECRET_KEY_TWILIO_AUTH_TOKEN])
 
         try:
-            send_verification_code(twilio_client, os.environ.get(ENV_VERIFY_SERVICE_SID), e164_phone_number)
+            send_verification_code(twilio_client, os.environ.get(ENV_VERIFY_SERVICE_SID), os.environ.get(ENV_VERIFY_RATE_LIMIT_UNIQUE_NAME), e164_phone_number)
         except TwilioRestException as e:
             if e.code == TWILIO_ERROR_CODE_MAX_SEND_ATTEMPTS:
                 print("Twilio Verify send limit reached")
@@ -122,10 +122,11 @@ def is_transient_twilio_error(e: Exception) -> bool:
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), retry=retry_if_exception(is_transient_twilio_error))
-def send_verification_code(twilio_client: Client, verify_service_sid: str, phone_number: str) -> None:
+def send_verification_code(twilio_client: Client, verify_service_sid: str, rate_limit_unique_name: str, phone_number: str) -> None:
     twilio_client.verify.v2.services(verify_service_sid).verifications.create(
         to=phone_number,
-        channel=TWILIO_CHANNEL_SMS
+        channel=TWILIO_CHANNEL_SMS,
+        rate_limits={rate_limit_unique_name: phone_number}
     )
 
 

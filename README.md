@@ -14,7 +14,7 @@ The CodePipeline defined in MathPracsWebAppCDK builds the frontend and deploys i
 
 The `backend/` folder contains the AWS Lambda Functions:
 
-1. `verify_service_setup` - CDK custom resource handler that creates, updates and deletes the Twilio Verify Service during deployment.
+1. `verify_service_setup` - CDK custom resource handler that creates, updates and deletes the Twilio Verify Service during deployment, including its per-phone-number daily rate limit.
 2. `define_auth_challenge` - AWS Cognito trigger that decides the next login step: ask for the code, issue tokens, or fail after 5 wrong codes.
 3. `create_auth_challenge` - AWS Cognito trigger that prepares the code challenge (Twilio Verify has already texted the code).
 4. `verify_auth_challenge` - AWS Cognito trigger that checks the entered code with Twilio Verify.
