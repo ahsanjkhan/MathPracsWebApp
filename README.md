@@ -8,9 +8,9 @@ You can learn more about MathPracs at https://mathpracs.com
 
 ### How Does It Work
 
-The `frontend/` folder is a React app built with Vite and the Cloudscape Design System.
+The `frontend/` folder is a React app built with Vite and Mantine, themed to match https://mathpracs.com. It has the login page (phone number, then the texted code) and, once logged in, a page showing the logged-in phone number with a Log out button.
 
-The CodePipeline defined in MathPracsWebAppCDK builds the frontend and deploys it to an AWS S3 Bucket served by AWS CloudFront.
+The CodePipeline defined in MathPracsWebAppCDK builds the frontend and deploys it to an AWS S3 Bucket served by AWS CloudFront, along with a `config.json` containing that stage's API URL.
 
 The `backend/` folder contains the AWS Lambda Functions:
 
@@ -23,7 +23,7 @@ The `backend/` folder contains the AWS Lambda Functions:
 7. `refresh_login` - `POST /login/refresh`. Exchanges the 14-day refresh token for new 1-hour tokens.
 8. `logout` - `POST /logout`. Revokes the refresh token.
 
-To run the frontend locally:
+To run the frontend locally (layout only: login works on the deployed stages, since the API only accepts requests from the CloudFront address and `config.json` only exists there):
 ```bash
 cd frontend
 npm install
@@ -32,4 +32,4 @@ npm run dev
 
 ### What Are The Components
 
-React, Cloudscape Design System, Vite, AWS S3, AWS CloudFront, AWS API Gateway, AWS Lambda, AWS Cognito, AWS DynamoDB, AWS SecretsManager, Twilio Verify API.
+React, Mantine, Vite, AWS S3, AWS CloudFront, AWS API Gateway, AWS Lambda, AWS Cognito, AWS DynamoDB, AWS SecretsManager, Twilio Verify API.

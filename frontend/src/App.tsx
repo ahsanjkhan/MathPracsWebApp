@@ -1,16 +1,46 @@
-import Box from '@cloudscape-design/components/box';
-import Container from '@cloudscape-design/components/container';
-import ContentLayout from '@cloudscape-design/components/content-layout';
-import Header from '@cloudscape-design/components/header';
+import { useEffect, useState } from 'react';
+import { Alert, Center, Container, Loader, Space } from '@mantine/core';
+import { AuthState, restoreAuth } from './auth';
+import { AppConfig, loadConfig } from './config';
+import { MESSAGE_UNKNOWN_ERROR } from './constants';
+import LoggedInPage from './LoggedInPage';
+import LoginPage from './LoginPage';
 
 export default function App() {
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [auth, setAuth] = useState<AuthState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  useEffect(() => {
+    loadConfig()
+      .then(async (loadedConfig) => {
+        setConfig(loadedConfig);
+        setAuth(await restoreAuth(loadedConfig.apiUrl));
+      })
+      .catch(() => setLoadFailed(true))
+      .finally(() => setLoading(false));
+  }, []);
+
+  let content;
+  if (loading) {
+    content = (
+      <Center>
+        <Loader />
+      </Center>
+    );
+  } else if (loadFailed || !config) {
+    content = <Alert color="red" variant="light">{MESSAGE_UNKNOWN_ERROR}</Alert>;
+  } else if (auth) {
+    content = <LoggedInPage apiUrl={config.apiUrl} auth={auth} onLoggedOut={() => setAuth(null)} />;
+  } else {
+    content = <LoginPage apiUrl={config.apiUrl} onLoggedIn={setAuth} />;
+  }
+
   return (
-    <Box padding="l">
-      <ContentLayout header={<Header variant="h1">MathPracs</Header>}>
-        <Container header={<Header variant="h2">Student portal</Header>}>
-          Coming soon: view upcoming sessions, session history, and balances.
-        </Container>
-      </ContentLayout>
-    </Box>
+    <Container size="xs">
+      <Space h="xl" />
+      {content}
+    </Container>
   );
 }
