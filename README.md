@@ -18,8 +18,8 @@ The `backend/` folder contains the AWS Lambda Functions:
 2. `define_auth_challenge` - AWS Cognito trigger that decides the next login step: ask for the code, issue tokens, or fail after 5 wrong codes.
 3. `create_auth_challenge` - AWS Cognito trigger that prepares the code challenge (Twilio Verify has already texted the code).
 4. `verify_auth_challenge` - AWS Cognito trigger that checks the entered code with Twilio Verify.
-5. `send_login_code` - `POST /login/code`. Checks the phone number against the StudentsMetadataV2 DynamoDB table and, if registered, asks Twilio Verify to text a login code.
-6. `verify_login_code` - `POST /login/verify`. Creates the Cognito user on first login, then runs the Cognito custom login with the entered code and returns the login tokens.
+5. `send_login_code` - `POST /login/code`. Checks the phone number against the StudentsMetadataV2 DynamoDB table and, if registered and not locked, asks Twilio Verify to text a login code.
+6. `verify_login_code` - `POST /login/verify`. Counts the attempt in the login attempts DynamoDB table first (a phone number locks after 5 incorrect codes in a row; a successful login resets the count), creates the Cognito user on first login, then runs the Cognito custom login with the entered code and returns the login tokens.
 7. `refresh_login` - `POST /login/refresh`. Exchanges the 14-day refresh token for new 1-hour tokens.
 8. `logout` - `POST /logout`. Revokes the refresh token.
 

@@ -4,11 +4,13 @@ import hmac
 import json
 import os
 import secrets
+from datetime import datetime, timezone
 from typing import Dict, List, Optional, Union
 
 import boto3
 import phonenumbers
 from aws_lambda_typing import context as lambda_context
+from botocore.exceptions import ClientError
 
 from .constants import *
 
@@ -58,32 +60,58 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
             print("Login code verification attempted for an unregistered number")
             return build_response(HTTP_STATUS_NOT_FOUND, {RESPONSE_KEY_MESSAGE: MESSAGE_NOT_REGISTERED})
 
+        login_attempts_table = dynamodb.Table(os.environ.get(ENV_LOGIN_ATTEMPTS_TABLE_NAME))
+
+        try:
+            failed_attempts = reserve_login_attempt(login_attempts_table, username)
+        except ClientError as e:
+            if e.response['Error']['Code'] == DYNAMODB_ERROR_CONDITIONAL_CHECK_FAILED:
+                print("Login code verification attempted for a locked number")
+                return build_response(HTTP_STATUS_FORBIDDEN, {RESPONSE_KEY_MESSAGE: MESSAGE_UNABLE_TO_LOG_IN})
+            print(f"Failed to reserve login attempt: {e}")
+            emit_metric("LoginAttemptsDDB", "ReserveLoginAttemptException")
+            raise
+
         user_pool_id = os.environ.get(ENV_USER_POOL_ID)
         user_pool_client_id = os.environ.get(ENV_USER_POOL_CLIENT_ID)
         cognito_client = boto3.client(AWS_SERVICE_COGNITO_IDP)
 
         try:
-            ensure_cognito_user_exists(cognito_client, user_pool_id, username)
-        except Exception as e:
-            print(f"Failed to create Cognito user: {e}")
-            emit_metric("CognitoFailure", "CreateUserFailed")
-            raise
+            try:
+                ensure_cognito_user_exists(cognito_client, user_pool_id, username)
+            except Exception as e:
+                print(f"Failed to create Cognito user: {e}")
+                emit_metric("CognitoFailure", "CreateUserFailed")
+                raise
 
-        client_secret = get_client_secret(cognito_client, user_pool_id, user_pool_client_id)
-        secret_hash = compute_secret_hash(client_secret, user_pool_client_id, username)
+            client_secret = get_client_secret(cognito_client, user_pool_id, user_pool_client_id)
+            secret_hash = compute_secret_hash(client_secret, user_pool_client_id, username)
 
-        try:
-            authentication_result = log_in_with_code(cognito_client, user_pool_id, user_pool_client_id, username, secret_hash, code)
-        except cognito_client.exceptions.NotAuthorizedException:
-            authentication_result = None
-        except cognito_client.exceptions.UserLambdaValidationException as e:
-            print(f"Cognito auth challenge trigger failed: {e}")
-            emit_metric("CognitoFailure", "AuthChallengeTriggerFailed")
+            try:
+                authentication_result = log_in_with_code(cognito_client, user_pool_id, user_pool_client_id, username, secret_hash, code)
+            except cognito_client.exceptions.NotAuthorizedException:
+                authentication_result = None
+            except cognito_client.exceptions.UserLambdaValidationException as e:
+                print(f"Cognito auth challenge trigger failed: {e}")
+                emit_metric("CognitoFailure", "AuthChallengeTriggerFailed")
+                raise
+        except Exception:
+            release_login_attempt(login_attempts_table, username)
             raise
 
         if not authentication_result:
+            if failed_attempts >= MAX_FAILED_LOGIN_ATTEMPTS:
+                lock_phone_number(login_attempts_table, username)
+                print("Phone number locked after too many incorrect codes")
+                return build_response(HTTP_STATUS_FORBIDDEN, {RESPONSE_KEY_MESSAGE: MESSAGE_UNABLE_TO_LOG_IN})
             print("Login code rejected")
             return build_response(HTTP_STATUS_UNAUTHORIZED, {RESPONSE_KEY_MESSAGE: MESSAGE_CODE_DID_NOT_WORK})
+
+        try:
+            reset_login_attempts(login_attempts_table, username)
+        except Exception as e:
+            print(f"Failed to reset login attempts: {e}")
+            emit_metric("LoginAttemptsDDB", "ResetLoginAttemptsException")
 
         print("Login code approved")
         return build_response(HTTP_STATUS_OK, {
@@ -171,6 +199,37 @@ def log_in_with_code(cognito_client, user_pool_id: str, user_pool_client_id: str
         }
     )
     return challenge_response.get(COGNITO_RESPONSE_KEY_AUTHENTICATION_RESULT)
+
+
+def reserve_login_attempt(login_attempts_table, phone_number: str) -> int:
+    response = login_attempts_table.update_item(
+        Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number},
+        UpdateExpression=f'ADD {DYNAMODB_KEY_FAILED_ATTEMPTS} :one',
+        ConditionExpression=f'attribute_not_exists({DYNAMODB_KEY_FAILED_ATTEMPTS}) OR {DYNAMODB_KEY_FAILED_ATTEMPTS} < :max',
+        ExpressionAttributeValues={':one': 1, ':max': MAX_FAILED_LOGIN_ATTEMPTS},
+        ReturnValues='UPDATED_NEW'
+    )
+    return int(response['Attributes'][DYNAMODB_KEY_FAILED_ATTEMPTS])
+
+
+def release_login_attempt(login_attempts_table, phone_number: str) -> None:
+    login_attempts_table.update_item(
+        Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number},
+        UpdateExpression=f'ADD {DYNAMODB_KEY_FAILED_ATTEMPTS} :minus_one',
+        ExpressionAttributeValues={':minus_one': -1}
+    )
+
+
+def lock_phone_number(login_attempts_table, phone_number: str) -> None:
+    login_attempts_table.update_item(
+        Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number},
+        UpdateExpression=f'SET {DYNAMODB_KEY_LOCKED_AT} = if_not_exists({DYNAMODB_KEY_LOCKED_AT}, :now)',
+        ExpressionAttributeValues={':now': datetime.now(timezone.utc).isoformat()}
+    )
+
+
+def reset_login_attempts(login_attempts_table, phone_number: str) -> None:
+    login_attempts_table.delete_item(Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number})
 
 
 def scan_all_items_from_db(table) -> List[Dict]:

@@ -54,6 +54,19 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
             print("Login code requested for an unregistered number")
             return build_response(HTTP_STATUS_NOT_FOUND, MESSAGE_NOT_REGISTERED)
 
+        login_attempts_table = dynamodb.Table(os.environ.get(ENV_LOGIN_ATTEMPTS_TABLE_NAME))
+
+        try:
+            locked = is_phone_number_locked(login_attempts_table, ddb_phone_number)
+        except Exception as e:
+            print(f"Failed to read login attempts: {e}")
+            emit_metric("LoginAttemptsDDB", "GetLoginAttemptsException")
+            raise
+
+        if locked:
+            print("Login code requested for a locked number")
+            return build_response(HTTP_STATUS_FORBIDDEN, MESSAGE_UNABLE_TO_LOG_IN)
+
         secrets = get_secrets(os.environ.get(ENV_SECRETS_ARN))
         twilio_client = Client(secrets[SECRET_KEY_TWILIO_ACCOUNT_SID], secrets[SECRET_KEY_TWILIO_AUTH_TOKEN])
 
@@ -114,6 +127,11 @@ def send_verification_code(twilio_client: Client, verify_service_sid: str, phone
         to=phone_number,
         channel=TWILIO_CHANNEL_SMS
     )
+
+
+def is_phone_number_locked(login_attempts_table, phone_number: str) -> bool:
+    response = login_attempts_table.get_item(Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number})
+    return int(response.get('Item', {}).get(DYNAMODB_KEY_FAILED_ATTEMPTS, 0)) >= MAX_FAILED_LOGIN_ATTEMPTS
 
 
 def scan_all_items_from_db(table) -> List[Dict]:
