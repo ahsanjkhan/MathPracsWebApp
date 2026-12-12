@@ -22,6 +22,7 @@ The `backend/` folder contains the AWS Lambda Functions:
 6. `verify_login_code` - `POST /login/verify`. Counts the attempt in the login attempts DynamoDB table first (a phone number locks after 5 incorrect codes in a row; a successful login resets the count), creates the Cognito user on first login, then runs the Cognito custom login with the entered code and returns the login tokens.
 7. `refresh_login` - `POST /login/refresh`. Exchanges the 14-day refresh token for new 1-hour tokens.
 8. `logout` - `POST /logout`. Revokes the refresh token.
+9. `alarm_notifier` - Posts AWS CloudWatch alarm notifications (from AWS SNS) to the `#web-app-alarms` Discord channel.
 
 To run the frontend locally (layout only: login works on the deployed stages, since the API only accepts requests from the CloudFront address and `config.json` only exists there):
 ```bash
@@ -32,4 +33,4 @@ npm run dev
 
 ### What Are The Components
 
-React, Mantine, Vite, AWS S3, AWS CloudFront, AWS API Gateway, AWS Lambda, AWS Cognito, AWS DynamoDB, AWS SecretsManager, Twilio Verify API.
+React, Mantine, Vite, AWS S3, AWS CloudFront, AWS API Gateway, AWS Lambda, AWS Cognito, AWS DynamoDB, AWS SecretsManager, AWS CloudWatch, AWS SNS, Twilio Verify API, Discord API.

@@ -100,9 +100,11 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
             raise
 
         if not authentication_result:
+            emit_metric("LoginSecurity", "CodeRejected")
             if failed_attempts >= MAX_FAILED_LOGIN_ATTEMPTS:
                 lock_phone_number(login_attempts_table, username)
                 print("Phone number locked after too many incorrect codes")
+                emit_metric("LoginSecurity", "NumberLocked")
                 return build_response(HTTP_STATUS_FORBIDDEN, {RESPONSE_KEY_MESSAGE: MESSAGE_UNABLE_TO_LOG_IN})
             print("Login code rejected")
             return build_response(HTTP_STATUS_UNAUTHORIZED, {RESPONSE_KEY_MESSAGE: MESSAGE_CODE_DID_NOT_WORK})
