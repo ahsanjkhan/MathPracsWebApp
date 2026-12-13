@@ -30,8 +30,8 @@ def emit_metric(metric_name: str, reason: str) -> None:
 
 def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context: lambda_context.Context) -> Dict[str, Union[str, int, float, bool, None]]:
     try:
-        secrets = get_secrets(os.environ.get(ENV_SECRETS_ARN))
-        twilio_client = Client(secrets[SECRET_KEY_TWILIO_ACCOUNT_SID], secrets[SECRET_KEY_TWILIO_AUTH_TOKEN])
+        secrets = get_secrets(os.environ.get(ENV_TWILIO_CREDENTIALS_SECRET_NAME))
+        twilio_client = Client(secrets[SECRET_KEY_TWILIO_API_KEY_SID], secrets[SECRET_KEY_TWILIO_API_KEY_SECRET], secrets[SECRET_KEY_TWILIO_ACCOUNT_SID])
         verify_service_sid = os.environ.get(ENV_VERIFY_SERVICE_SID)
 
         phone_number = PHONE_NUMBER_PREFIX + event[EVENT_KEY_USER_NAME]
@@ -58,9 +58,9 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
         raise
 
 
-def get_secrets(secrets_arn: str) -> Dict[str, str]:
+def get_secrets(secret_name: str) -> Dict[str, str]:
     client = boto3.client(AWS_SERVICE_SECRETSMANAGER)
-    response = client.get_secret_value(SecretId=secrets_arn)
+    response = client.get_secret_value(SecretId=secret_name)
     return json.loads(response['SecretString'])
 
 

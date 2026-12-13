@@ -67,8 +67,8 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
             print("Login code requested for a locked number")
             return build_response(HTTP_STATUS_FORBIDDEN, MESSAGE_UNABLE_TO_LOG_IN)
 
-        secrets = get_secrets(os.environ.get(ENV_SECRETS_ARN))
-        twilio_client = Client(secrets[SECRET_KEY_TWILIO_ACCOUNT_SID], secrets[SECRET_KEY_TWILIO_AUTH_TOKEN])
+        secrets = get_secrets(os.environ.get(ENV_TWILIO_CREDENTIALS_SECRET_NAME))
+        twilio_client = Client(secrets[SECRET_KEY_TWILIO_API_KEY_SID], secrets[SECRET_KEY_TWILIO_API_KEY_SECRET], secrets[SECRET_KEY_TWILIO_ACCOUNT_SID])
 
         try:
             send_verification_code(twilio_client, os.environ.get(ENV_VERIFY_SERVICE_SID), os.environ.get(ENV_VERIFY_RATE_LIMIT_UNIQUE_NAME), e164_phone_number)
@@ -109,9 +109,9 @@ def parse_phone_number(phone_number: Optional[str]) -> Optional[phonenumbers.Pho
     return parsed_phone_number if phonenumbers.is_valid_number(parsed_phone_number) else None
 
 
-def get_secrets(secrets_arn: str) -> Dict[str, str]:
+def get_secrets(secret_name: str) -> Dict[str, str]:
     client = boto3.client(AWS_SERVICE_SECRETSMANAGER)
-    response = client.get_secret_value(SecretId=secrets_arn)
+    response = client.get_secret_value(SecretId=secret_name)
     return json.loads(response['SecretString'])
 
 

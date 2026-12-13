@@ -34,8 +34,8 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
         request_type = event[EVENT_KEY_REQUEST_TYPE]
         print(f"Received {request_type} request")
 
-        secrets = get_secrets(os.environ.get(ENV_SECRETS_ARN))
-        twilio_client = Client(secrets[SECRET_KEY_TWILIO_ACCOUNT_SID], secrets[SECRET_KEY_TWILIO_AUTH_TOKEN])
+        secrets = get_secrets(os.environ.get(ENV_TWILIO_CREDENTIALS_SECRET_NAME))
+        twilio_client = Client(secrets[SECRET_KEY_TWILIO_API_KEY_SID], secrets[SECRET_KEY_TWILIO_API_KEY_SECRET], secrets[SECRET_KEY_TWILIO_ACCOUNT_SID])
 
         properties = event[EVENT_KEY_RESOURCE_PROPERTIES]
         friendly_name = properties[PROPERTY_FRIENDLY_NAME]
@@ -103,9 +103,9 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
         raise
 
 
-def get_secrets(secrets_arn: str) -> Dict[str, str]:
+def get_secrets(secret_name: str) -> Dict[str, str]:
     client = boto3.client(AWS_SERVICE_SECRETSMANAGER)
-    response = client.get_secret_value(SecretId=secrets_arn)
+    response = client.get_secret_value(SecretId=secret_name)
     return json.loads(response['SecretString'])
 
 

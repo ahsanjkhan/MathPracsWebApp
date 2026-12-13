@@ -23,6 +23,8 @@ The `backend/` folder contains the AWS Lambda Functions:
 7. `refresh_login` - `POST /login/refresh`. Exchanges the 14-day refresh token for new 1-hour tokens.
 8. `logout` - `POST /logout`. Revokes the refresh token.
 
+`verify_service_setup`, `send_login_code` and `verify_auth_challenge` call Twilio with a Restricted API key that can only use Twilio Verify, read from the `mathpracs-web-app-twilio-credentials` secret (see the MathPracsWebAppCDK README for setup).
+
 `verify_login_code`, `refresh_login` and `logout` read the Cognito App Client secret from AWS Secrets Manager and reuse it for up to 1 hour.
 9. `alarm_notifier` - Posts AWS CloudWatch alarm notifications (from AWS SNS) to the `#web-app-alarms` Discord channel.
 
