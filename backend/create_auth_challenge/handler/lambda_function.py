@@ -26,8 +26,9 @@ def emit_metric(metric_name: str, reason: str) -> None:
 
 def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context: lambda_context.Context) -> Dict[str, Union[str, int, float, bool, None]]:
     try:
-        event[EVENT_KEY_RESPONSE][RESPONSE_KEY_PUBLIC_CHALLENGE_PARAMETERS] = {}
-        event[EVENT_KEY_RESPONSE][RESPONSE_KEY_PRIVATE_CHALLENGE_PARAMETERS] = {}
+        event[EVENT_KEY_RESPONSE][RESPONSE_KEY_PUBLIC_CHALLENGE_PARAMETERS] = {CHALLENGE_PARAMETER_KEY_CHANNEL: CHALLENGE_CHANNEL_SMS}
+        event[EVENT_KEY_RESPONSE][RESPONSE_KEY_PRIVATE_CHALLENGE_PARAMETERS] = {CHALLENGE_PARAMETER_KEY_CHANNEL: CHALLENGE_CHANNEL_SMS}
+        event[EVENT_KEY_RESPONSE][RESPONSE_KEY_CHALLENGE_METADATA] = CHALLENGE_METADATA_SMS_CODE
         return event
 
     except Exception as e:
