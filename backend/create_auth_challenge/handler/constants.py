@@ -1,0 +1,4 @@
+EVENT_KEY_RESPONSE = 'response'
+
+RESPONSE_KEY_PUBLIC_CHALLENGE_PARAMETERS = 'publicChallengeParameters'
+RESPONSE_KEY_PRIVATE_CHALLENGE_PARAMETERS = 'privateChallengeParameters'

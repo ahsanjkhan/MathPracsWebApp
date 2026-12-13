@@ -1,0 +1,12 @@
+export const CONFIG_FILE_PATH = '/config.json';
+export const AUTH_STORAGE_KEY = 'mathpracs.auth';
+export const TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
+export const LOGIN_CODE_LENGTH = 6;
+export const DEFAULT_COUNTRY = 'US';
+
+export const API_PATH_LOGIN_CODE = 'login/code';
+export const API_PATH_LOGIN_VERIFY = 'login/verify';
+export const API_PATH_LOGIN_REFRESH = 'login/refresh';
+export const API_PATH_LOGOUT = 'logout';
+
+export const MESSAGE_UNKNOWN_ERROR = 'Something went wrong. Please try again later.';
