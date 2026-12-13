@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import os
+import time
 from typing import Dict, Optional, Union
 
 import boto3
@@ -13,6 +14,8 @@ from .constants import *
 
 METRICS_NAMESPACE = "MathPracs/WebApp"
 cloudwatch_client = boto3.client('cloudwatch')
+secretsmanager_client = boto3.client(AWS_SERVICE_SECRETSMANAGER)
+cached_client_secret = {'value': None, 'fetched_at': 0.0}
 
 
 def emit_metric(metric_name: str, reason: str) -> None:
@@ -43,7 +46,7 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
         user_pool_client_id = os.environ.get(ENV_USER_POOL_CLIENT_ID)
         cognito_client = boto3.client(AWS_SERVICE_COGNITO_IDP)
 
-        client_secret = get_client_secret(cognito_client, user_pool_id, user_pool_client_id)
+        client_secret = get_client_secret()
 
         try:
             response = cognito_client.admin_initiate_auth(
@@ -92,9 +95,12 @@ def parse_phone_number(phone_number: Optional[str]) -> Optional[phonenumbers.Pho
     return parsed_phone_number if phonenumbers.is_valid_number(parsed_phone_number) else None
 
 
-def get_client_secret(cognito_client, user_pool_id: str, user_pool_client_id: str) -> str:
-    response = cognito_client.describe_user_pool_client(UserPoolId=user_pool_id, ClientId=user_pool_client_id)
-    return response[COGNITO_RESPONSE_KEY_USER_POOL_CLIENT][COGNITO_RESPONSE_KEY_CLIENT_SECRET]
+def get_client_secret() -> str:
+    if cached_client_secret['value'] is None or time.monotonic() - cached_client_secret['fetched_at'] >= CLIENT_SECRET_CACHE_DURATION_SECONDS:
+        response = secretsmanager_client.get_secret_value(SecretId=os.environ.get(ENV_USER_POOL_CLIENT_SECRET_ARN))
+        cached_client_secret['value'] = json.loads(response['SecretString'])[SECRET_KEY_CLIENT_SECRET_VALUE]
+        cached_client_secret['fetched_at'] = time.monotonic()
+    return cached_client_secret['value']
 
 
 def compute_secret_hash(client_secret: str, user_pool_client_id: str, username: str) -> str:
