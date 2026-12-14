@@ -91,7 +91,7 @@ def verify_auth_challenge(event: Dict[str, Union[str, int, float, bool, None]]) 
         answer_correct = check_verification_code(twilio_client, verify_service_sid, phone_number, code)
     except TwilioRestException as e:
         if e.status == HTTP_STATUS_NOT_FOUND or e.code == TWILIO_ERROR_CODE_MAX_CHECK_ATTEMPTS:
-            print(f"Verification not checkable (status {e.status}, code {e.code})")
+            print(f"Verification not checkable: {e}")
             answer_correct = False
         else:
             print(f"Failed to check verification code: {e}")

@@ -79,7 +79,7 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
             send_verification_code(twilio_client, os.environ.get(ENV_VERIFY_SERVICE_SID), os.environ.get(ENV_VERIFY_RATE_LIMIT_UNIQUE_NAME), e164_phone_number)
         except TwilioRestException as e:
             if e.code in (TWILIO_ERROR_CODE_MAX_SEND_ATTEMPTS, TWILIO_ERROR_CODE_TOO_MANY_REQUESTS):
-                print("Twilio Verify send limit reached")
+                print(f"Twilio Verify send limit reached: {e}")
                 return build_response(HTTP_STATUS_TOO_MANY_REQUESTS, MESSAGE_LIMIT_EXCEEDED)
             print(f"Failed to send verification code: {e}")
             emit_metric("APIFailure", "TwilioVerificationSendFailed")
