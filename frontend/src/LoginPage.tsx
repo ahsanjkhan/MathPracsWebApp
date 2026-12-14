@@ -3,7 +3,7 @@ import { Alert, Button, Card, Center, Group, PinInput, Stack, Text, Title } from
 import { Turnstile, TurnstileInstance } from '@marsidev/react-turnstile';
 import { postJson } from './api';
 import { AuthState, expiresAtFromNow, saveAuth } from './auth';
-import { API_PATH_LOGIN_CODE, API_PATH_LOGIN_VERIFY, DEFAULT_COUNTRY, LOGIN_CODE_LENGTH, MESSAGE_UNKNOWN_ERROR } from './constants';
+import { API_PATH_LOGIN_CODE, API_PATH_LOGIN_VERIFY, DEFAULT_COUNTRY, LOGIN_CODE_LENGTH, MESSAGE_UNKNOWN_ERROR, TURNSTILE_APPEARANCE } from './constants';
 import PhoneNumberInput, { PhoneNumberValue, toE164 } from './PhoneNumberInput';
 
 interface Notice {
@@ -89,6 +89,7 @@ export default function LoginPage({ apiUrl, turnstileSiteKey, onLoggedIn }: { ap
           <Turnstile
             ref={turnstileRef}
             siteKey={turnstileSiteKey}
+            options={{ appearance: TURNSTILE_APPEARANCE }}
             onSuccess={setTurnstileToken}
             onExpire={() => setTurnstileToken('')}
             onError={() => setTurnstileToken('')}
