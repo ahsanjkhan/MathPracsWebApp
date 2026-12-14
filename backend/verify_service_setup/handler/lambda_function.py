@@ -73,9 +73,9 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
                 emit_metric("APIFailure", "TwilioVerifyServiceUpdateFailed")
                 raise
             print(f"Updated Verify Service {service_sid}")
-            reset_bucket = event[EVENT_KEY_OLD_RESOURCE_PROPERTIES].get(PROPERTY_RATE_LIMIT_RESET_VERSION) != rate_limit_reset_version
+            reset_rate_limit = event[EVENT_KEY_OLD_RESOURCE_PROPERTIES].get(PROPERTY_RATE_LIMIT_RESET_VERSION) != rate_limit_reset_version
             try:
-                ensure_rate_limit(twilio_client, service_sid, rate_limit_unique_name, rate_limit_description, rate_limit_max, rate_limit_interval_seconds, reset_bucket)
+                ensure_rate_limit(twilio_client, service_sid, rate_limit_unique_name, rate_limit_description, rate_limit_max, rate_limit_interval_seconds, reset_rate_limit)
             except Exception as e:
                 print(f"Failed to set up rate limit on Verify Service {service_sid}: {e}")
                 emit_metric("APIFailure", "TwilioVerifyRateLimitSetupFailed")
@@ -134,8 +134,13 @@ def update_verify_service(twilio_client: Client, service_sid: str, friendly_name
     )
 
 
-def ensure_rate_limit(twilio_client: Client, service_sid: str, unique_name: str, description: str, max_requests: int, interval_seconds: int, reset_bucket: bool) -> None:
+def ensure_rate_limit(twilio_client: Client, service_sid: str, unique_name: str, description: str, max_requests: int, interval_seconds: int, reset_rate_limit: bool) -> None:
     rate_limit_sid = find_rate_limit_sid(twilio_client, service_sid, unique_name)
+    if rate_limit_sid and reset_rate_limit:
+        delete_rate_limit(twilio_client, service_sid, rate_limit_sid)
+        print(f"Deleted rate limit {rate_limit_sid} to reset its counts")
+        rate_limit_sid = None
+
     if rate_limit_sid:
         update_rate_limit(twilio_client, service_sid, rate_limit_sid, description)
         print(f"Updated rate limit {rate_limit_sid}")
@@ -144,11 +149,6 @@ def ensure_rate_limit(twilio_client: Client, service_sid: str, unique_name: str,
         print(f"Created rate limit {rate_limit_sid}")
 
     bucket_sid = find_first_bucket_sid(twilio_client, service_sid, rate_limit_sid)
-    if bucket_sid and reset_bucket:
-        delete_bucket(twilio_client, service_sid, rate_limit_sid, bucket_sid)
-        print(f"Deleted bucket {bucket_sid} to reset rate limit counts")
-        bucket_sid = None
-
     if bucket_sid:
         update_bucket(twilio_client, service_sid, rate_limit_sid, bucket_sid, max_requests, interval_seconds)
         print(f"Updated bucket {bucket_sid}")
@@ -203,8 +203,8 @@ def update_bucket(twilio_client: Client, service_sid: str, rate_limit_sid: str, 
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), retry=retry_if_exception(is_transient_twilio_error))
-def delete_bucket(twilio_client: Client, service_sid: str, rate_limit_sid: str, bucket_sid: str) -> None:
-    twilio_client.verify.v2.services(service_sid).rate_limits(rate_limit_sid).buckets(bucket_sid).delete()
+def delete_rate_limit(twilio_client: Client, service_sid: str, rate_limit_sid: str) -> None:
+    twilio_client.verify.v2.services(service_sid).rate_limits(rate_limit_sid).delete()
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), retry=retry_if_exception(is_transient_twilio_error))
