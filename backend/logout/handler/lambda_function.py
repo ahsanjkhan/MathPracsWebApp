@@ -44,8 +44,8 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
         try:
             cognito_client.revoke_token(Token=refresh_token, ClientId=user_pool_client_id, ClientSecret=client_secret)
             print("Refresh token revoked")
-        except cognito_client.exceptions.UnauthorizedException:
-            print("Refresh token was not valid for revocation")
+        except cognito_client.exceptions.UnauthorizedException as e:
+            print(f"Refresh token was not valid for revocation: {e}")
 
         return build_response(HTTP_STATUS_OK, MESSAGE_LOGGED_OUT)
 
