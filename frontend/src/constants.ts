@@ -3,6 +3,7 @@ export const AUTH_STORAGE_KEY = 'mathpracs.auth';
 export const TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
 export const LOGIN_CODE_LENGTH = 6;
 export const DEFAULT_COUNTRY = 'US';
+export const TURNSTILE_APPEARANCE = 'interaction-only';
 
 export const API_PATH_LOGIN_CODE = 'login/code';
 export const API_PATH_LOGIN_VERIFY = 'login/verify';
