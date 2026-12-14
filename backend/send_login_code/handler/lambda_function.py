@@ -4,6 +4,7 @@ from typing import Dict, List, Optional, Union
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
 
 import boto3
+import httpx
 import phonenumbers
 from aws_lambda_typing import context as lambda_context
 from twilio.rest import Client
@@ -39,6 +40,21 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
             return {}
 
         body = json.loads(event.get(EVENT_KEY_BODY) or '{}')
+
+        turnstile_secrets = get_secrets(os.environ.get(ENV_TURNSTILE_CREDENTIALS_SECRET_NAME))
+
+        try:
+            turnstile_result = verify_turnstile_token(turnstile_secrets[SECRET_KEY_TURNSTILE_SECRET_KEY], body.get(BODY_KEY_TURNSTILE_TOKEN) or '')
+        except Exception as e:
+            print(f"Failed to verify Turnstile token: {e}")
+            emit_metric("APIFailure", "TurnstileSiteverifyFailed")
+            raise
+
+        if not turnstile_result.get(TURNSTILE_RESPONSE_KEY_SUCCESS):
+            print(f"Turnstile check failed: {turnstile_result.get(TURNSTILE_RESPONSE_KEY_ERROR_CODES)}")
+            emit_metric("LoginSecurity", "TurnstileRejected")
+            return build_response(HTTP_STATUS_FORBIDDEN, MESSAGE_SECURITY_CHECK_FAILED)
+
         parsed_phone_number = parse_phone_number(body.get(BODY_KEY_PHONE_NUMBER))
         if not parsed_phone_number:
             return build_response(HTTP_STATUS_BAD_REQUEST, MESSAGE_INVALID_PHONE_NUMBER)
@@ -119,6 +135,17 @@ def get_secrets(secret_name: str) -> Dict[str, str]:
     return json.loads(response['SecretString'])
 
 
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10), retry=retry_if_exception(lambda e: isinstance(e, httpx.HTTPError)), reraise=True)
+def verify_turnstile_token(secret_key: str, token: str) -> Dict[str, Union[bool, List[str]]]:
+    response = httpx.post(
+        TURNSTILE_SITEVERIFY_URL,
+        data={"secret": secret_key, "response": token},
+        timeout=TURNSTILE_SITEVERIFY_TIMEOUT_SECONDS
+    )
+    response.raise_for_status()
+    return response.json()
+
+
 def is_transient_twilio_error(e: Exception) -> bool:
     if not isinstance(e, TwilioRestException):
         return False
@@ -153,6 +180,7 @@ def scan_all_items_from_db(table) -> List[Dict]:
 
 def warm_up() -> None:
     try:
+        get_secrets(os.environ.get(ENV_TURNSTILE_CREDENTIALS_SECRET_NAME))
         secrets = get_secrets(os.environ.get(ENV_TWILIO_CREDENTIALS_SECRET_NAME))
         twilio_client = Client(secrets[SECRET_KEY_TWILIO_API_KEY_SID], secrets[SECRET_KEY_TWILIO_API_KEY_SECRET], secrets[SECRET_KEY_TWILIO_ACCOUNT_SID])
         twilio_client.verify.v2.services(os.environ.get(ENV_VERIFY_SERVICE_SID)).verifications

@@ -34,7 +34,7 @@ export default function App() {
   } else if (auth) {
     content = <LoggedInPage apiUrl={config.apiUrl} auth={auth} onLoggedOut={() => setAuth(null)} />;
   } else {
-    content = <LoginPage apiUrl={config.apiUrl} onLoggedIn={setAuth} />;
+    content = <LoginPage apiUrl={config.apiUrl} turnstileSiteKey={config.turnstileSiteKey} onLoggedIn={setAuth} />;
   }
 
   return (

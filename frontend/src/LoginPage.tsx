@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Button, Card, Group, PinInput, Stack, Text, Title } from '@mantine/core';
+import { Turnstile, TurnstileInstance } from '@marsidev/react-turnstile';
 import { postJson } from './api';
 import { AuthState, expiresAtFromNow, saveAuth } from './auth';
 import { API_PATH_LOGIN_CODE, API_PATH_LOGIN_VERIFY, DEFAULT_COUNTRY, LOGIN_CODE_LENGTH, MESSAGE_UNKNOWN_ERROR } from './constants';
@@ -10,13 +11,15 @@ interface Notice {
   text: string;
 }
 
-export default function LoginPage({ apiUrl, onLoggedIn }: { apiUrl: string; onLoggedIn: (auth: AuthState) => void }) {
+export default function LoginPage({ apiUrl, turnstileSiteKey, onLoggedIn }: { apiUrl: string; turnstileSiteKey: string; onLoggedIn: (auth: AuthState) => void }) {
   const [phone, setPhone] = useState<PhoneNumberValue>({ country: DEFAULT_COUNTRY, nationalNumber: '' });
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const [sendingCode, setSendingCode] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileRef = useRef<TurnstileInstance>(null);
 
   const phoneNumber = toE164(phone);
 
@@ -28,12 +31,12 @@ export default function LoginPage({ apiUrl, onLoggedIn }: { apiUrl: string; onLo
   }
 
   async function sendCode() {
-    if (!phoneNumber) {
+    if (!phoneNumber || !turnstileToken) {
       return;
     }
     setSendingCode(true);
     try {
-      const { status, data } = await postJson(apiUrl, API_PATH_LOGIN_CODE, { phoneNumber });
+      const { status, data } = await postJson(apiUrl, API_PATH_LOGIN_CODE, { phoneNumber, turnstileToken });
       if (status === 200) {
         setCodeSent(true);
         setCode('');
@@ -44,6 +47,8 @@ export default function LoginPage({ apiUrl, onLoggedIn }: { apiUrl: string; onLo
     } catch {
       setNotice({ type: 'error', text: MESSAGE_UNKNOWN_ERROR });
     } finally {
+      setTurnstileToken('');
+      turnstileRef.current?.reset();
       setSendingCode(false);
     }
   }
@@ -80,8 +85,15 @@ export default function LoginPage({ apiUrl, onLoggedIn }: { apiUrl: string; onLo
       <Stack>
         <Title order={2}>Log in to MathPracs</Title>
         <PhoneNumberInput value={phone} onChange={changePhone} disabled={sendingCode || loggingIn} />
+        <Turnstile
+          ref={turnstileRef}
+          siteKey={turnstileSiteKey}
+          onSuccess={setTurnstileToken}
+          onExpire={() => setTurnstileToken('')}
+          onError={() => setTurnstileToken('')}
+        />
         {!codeSent && (
-          <Button disabled={!phoneNumber} loading={sendingCode} onClick={sendCode}>
+          <Button disabled={!phoneNumber || !turnstileToken} loading={sendingCode} onClick={sendCode}>
             Send code
           </Button>
         )}
@@ -104,7 +116,7 @@ export default function LoginPage({ apiUrl, onLoggedIn }: { apiUrl: string; onLo
               <Button disabled={code.length !== LOGIN_CODE_LENGTH} loading={loggingIn} onClick={logIn}>
                 Log in
               </Button>
-              <Button variant="subtle" color="gold" loading={sendingCode} disabled={loggingIn} onClick={sendCode}>
+              <Button variant="subtle" color="gold" loading={sendingCode} disabled={loggingIn || !turnstileToken} onClick={sendCode}>
                 Send a new code
               </Button>
             </Group>

@@ -2,6 +2,7 @@ import { CONFIG_FILE_PATH } from './constants';
 
 export interface AppConfig {
   apiUrl: string;
+  turnstileSiteKey: string;
 }
 
 export async function loadConfig(): Promise<AppConfig> {
