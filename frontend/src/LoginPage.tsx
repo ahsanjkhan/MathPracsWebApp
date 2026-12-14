@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Button, Card, Group, PinInput, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Card, Center, Group, PinInput, Stack, Text, Title } from '@mantine/core';
 import { Turnstile, TurnstileInstance } from '@marsidev/react-turnstile';
 import { postJson } from './api';
 import { AuthState, expiresAtFromNow, saveAuth } from './auth';
@@ -85,13 +85,15 @@ export default function LoginPage({ apiUrl, turnstileSiteKey, onLoggedIn }: { ap
       <Stack>
         <Title order={2}>Log in to MathPracs</Title>
         <PhoneNumberInput value={phone} onChange={changePhone} disabled={sendingCode || loggingIn} />
-        <Turnstile
-          ref={turnstileRef}
-          siteKey={turnstileSiteKey}
-          onSuccess={setTurnstileToken}
-          onExpire={() => setTurnstileToken('')}
-          onError={() => setTurnstileToken('')}
-        />
+        <Center>
+          <Turnstile
+            ref={turnstileRef}
+            siteKey={turnstileSiteKey}
+            onSuccess={setTurnstileToken}
+            onExpire={() => setTurnstileToken('')}
+            onError={() => setTurnstileToken('')}
+          />
+        </Center>
         {!codeSent && (
           <Button disabled={!phoneNumber || !turnstileToken} loading={sendingCode} onClick={sendCode}>
             Send code
