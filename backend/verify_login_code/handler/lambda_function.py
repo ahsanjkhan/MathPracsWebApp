@@ -18,6 +18,8 @@ from .constants import *
 METRICS_NAMESPACE = "MathPracs/WebApp"
 cloudwatch_client = boto3.client('cloudwatch')
 secretsmanager_client = boto3.client(AWS_SERVICE_SECRETSMANAGER)
+dynamodb = boto3.resource(AWS_SERVICE_DYNAMODB)
+cognito_client = boto3.client(AWS_SERVICE_COGNITO_IDP)
 cached_client_secret = {'value': None, 'fetched_at': 0.0}
 
 
@@ -49,7 +51,6 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
 
         username = phonenumbers.format_number(parsed_phone_number, phonenumbers.PhoneNumberFormat.E164).lstrip('+')
 
-        dynamodb = boto3.resource(AWS_SERVICE_DYNAMODB)
         students_metadata_table = dynamodb.Table(os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME))
 
         try:
@@ -77,7 +78,6 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
 
         user_pool_id = os.environ.get(ENV_USER_POOL_ID)
         user_pool_client_id = os.environ.get(ENV_USER_POOL_CLIENT_ID)
-        cognito_client = boto3.client(AWS_SERVICE_COGNITO_IDP)
 
         try:
             try:

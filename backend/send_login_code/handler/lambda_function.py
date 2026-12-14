@@ -13,6 +13,8 @@ from .constants import *
 
 METRICS_NAMESPACE = "MathPracs/WebApp"
 cloudwatch_client = boto3.client('cloudwatch')
+dynamodb = boto3.resource(AWS_SERVICE_DYNAMODB)
+secretsmanager_client = boto3.client(AWS_SERVICE_SECRETSMANAGER)
 
 
 def emit_metric(metric_name: str, reason: str) -> None:
@@ -40,7 +42,6 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
         e164_phone_number = phonenumbers.format_number(parsed_phone_number, phonenumbers.PhoneNumberFormat.E164)
         ddb_phone_number = e164_phone_number.lstrip('+')
 
-        dynamodb = boto3.resource(AWS_SERVICE_DYNAMODB)
         students_metadata_table = dynamodb.Table(os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME))
 
         try:
@@ -110,8 +111,7 @@ def parse_phone_number(phone_number: Optional[str]) -> Optional[phonenumbers.Pho
 
 
 def get_secrets(secret_name: str) -> Dict[str, str]:
-    client = boto3.client(AWS_SERVICE_SECRETSMANAGER)
-    response = client.get_secret_value(SecretId=secret_name)
+    response = secretsmanager_client.get_secret_value(SecretId=secret_name)
     return json.loads(response['SecretString'])
 
 
