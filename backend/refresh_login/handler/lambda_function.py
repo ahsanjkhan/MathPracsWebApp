@@ -58,8 +58,8 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
                     COGNITO_AUTH_PARAMETER_SECRET_HASH: compute_secret_hash(client_secret, user_pool_client_id, username)
                 }
             )
-        except cognito_client.exceptions.NotAuthorizedException:
-            print("Refresh token rejected")
+        except cognito_client.exceptions.NotAuthorizedException as e:
+            print(f"Refresh token rejected: {e}")
             return build_response(HTTP_STATUS_UNAUTHORIZED, {RESPONSE_KEY_MESSAGE: MESSAGE_SESSION_EXPIRED})
 
         authentication_result = response[COGNITO_RESPONSE_KEY_AUTHENTICATION_RESULT]
