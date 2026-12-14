@@ -40,6 +40,10 @@ def emit_metric(metric_name: str, reason: str) -> None:
 
 def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context: lambda_context.Context) -> Dict[str, Union[str, int, Dict[str, str]]]:
     try:
+        if event.get(EVENT_KEY_WARMUP):
+            warm_up()
+            return {}
+
         body = json.loads(event.get(EVENT_KEY_BODY) or '{}')
         parsed_phone_number = parse_phone_number(body.get(BODY_KEY_PHONE_NUMBER))
         if not parsed_phone_number:
@@ -250,3 +254,15 @@ def scan_all_items_from_db(table) -> List[Dict]:
         db_items.extend(response.get('Items', []))
 
     return db_items
+
+
+def warm_up() -> None:
+    try:
+        get_client_secret()
+        dynamodb.Table(os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME)).scan(Limit=1)
+        try:
+            cognito_client.admin_get_user(UserPoolId=os.environ.get(ENV_USER_POOL_ID), Username=WARMUP_USERNAME)
+        except cognito_client.exceptions.UserNotFoundException:
+            pass
+    except Exception as e:
+        print(f"Warm-up failed: {e}")

@@ -21,6 +21,8 @@ The `backend/` folder contains the AWS Lambda Functions:
 5. `refresh_login` - `POST /login/refresh`. Exchanges the 14-day refresh token for new 1-hour tokens.
 6. `logout` - `POST /logout`. Revokes the refresh token.
 
+`auth_challenge`, `send_login_code` and `verify_login_code` are invoked every minute with a `{"warmup": true}` event. On that event they only run their setup (read secrets, prepare the Twilio client, a 1-item DynamoDB read, and for `verify_login_code` a Cognito lookup of a non-existent `warmup` user) so real logins find them warm; they never send or check codes or write to any table.
+
 `verify_service_setup`, `send_login_code` and `auth_challenge` call Twilio with a Restricted API key that can only use Twilio Verify, read from the `mathpracs-web-app-twilio-credentials` secret (see the MathPracsWebAppCDK README for setup).
 
 `verify_login_code`, `refresh_login` and `logout` read the Cognito App Client secret from AWS Secrets Manager and reuse it for up to 1 hour.

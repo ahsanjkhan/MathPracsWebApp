@@ -5,6 +5,7 @@ SECRET_KEY_TWILIO_ACCOUNT_SID = 'twilioAccountSid'
 SECRET_KEY_TWILIO_API_KEY_SID = 'twilioApiKeySid'
 SECRET_KEY_TWILIO_API_KEY_SECRET = 'twilioApiKeySecret'
 
+EVENT_KEY_WARMUP = 'warmup'
 EVENT_KEY_TRIGGER_SOURCE = 'triggerSource'
 EVENT_KEY_USER_NAME = 'userName'
 EVENT_KEY_REQUEST = 'request'

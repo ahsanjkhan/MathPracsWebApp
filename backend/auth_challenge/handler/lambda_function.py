@@ -31,6 +31,10 @@ def emit_metric(metric_name: str, reason: str) -> None:
 
 def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context: lambda_context.Context) -> Dict[str, Union[str, int, float, bool, None]]:
     try:
+        if event.get(EVENT_KEY_WARMUP):
+            warm_up()
+            return {}
+
         trigger_source = event[EVENT_KEY_TRIGGER_SOURCE]
         if trigger_source == TRIGGER_SOURCE_DEFINE_AUTH_CHALLENGE:
             return define_auth_challenge(event)
@@ -110,3 +114,12 @@ def check_verification_code(twilio_client: Client, verify_service_sid: str, phon
         code=code
     )
     return verification_check.status == TWILIO_VERIFICATION_STATUS_APPROVED
+
+
+def warm_up() -> None:
+    try:
+        secrets = get_secrets(os.environ.get(ENV_TWILIO_CREDENTIALS_SECRET_NAME))
+        twilio_client = Client(secrets[SECRET_KEY_TWILIO_API_KEY_SID], secrets[SECRET_KEY_TWILIO_API_KEY_SECRET], secrets[SECRET_KEY_TWILIO_ACCOUNT_SID])
+        twilio_client.verify.v2.services(os.environ.get(ENV_VERIFY_SERVICE_SID)).verification_checks
+    except Exception as e:
+        print(f"Warm-up failed: {e}")
