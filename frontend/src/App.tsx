@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Center, Container, Loader, Space } from '@mantine/core';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthState, restoreAuth } from './auth';
 import { AppConfig, loadConfig } from './config';
-import { MESSAGE_UNKNOWN_ERROR } from './constants';
-import LoggedInPage from './LoggedInPage';
+import { MESSAGE_UNKNOWN_ERROR, ROUTE_HOME, ROUTE_LOGIN } from './constants';
+import HomePage from './HomePage';
 import LoginPage from './LoginPage';
 
 export default function App() {
@@ -22,6 +23,8 @@ export default function App() {
       .finally(() => setLoading(false));
   }, []);
 
+  const handleLoggedOut = useCallback(() => setAuth(null), []);
+
   let content;
   if (loading) {
     content = (
@@ -31,10 +34,20 @@ export default function App() {
     );
   } else if (loadFailed || !config) {
     content = <Alert color="red" variant="light">{MESSAGE_UNKNOWN_ERROR}</Alert>;
-  } else if (auth) {
-    content = <LoggedInPage apiUrl={config.apiUrl} auth={auth} onLoggedOut={() => setAuth(null)} />;
   } else {
-    content = <LoginPage apiUrl={config.apiUrl} turnstileSiteKey={config.turnstileSiteKey} onLoggedIn={setAuth} />;
+    content = (
+      <Routes>
+        <Route
+          path={ROUTE_HOME}
+          element={auth ? <HomePage apiUrl={config.apiUrl} auth={auth} onLoggedOut={handleLoggedOut} /> : <Navigate to={ROUTE_LOGIN} replace />}
+        />
+        <Route
+          path={ROUTE_LOGIN}
+          element={auth ? <Navigate to={ROUTE_HOME} replace /> : <LoginPage apiUrl={config.apiUrl} turnstileSiteKey={config.turnstileSiteKey} onLoggedIn={setAuth} />}
+        />
+        <Route path="*" element={<Navigate to={ROUTE_HOME} replace />} />
+      </Routes>
+    );
   }
 
   return (
