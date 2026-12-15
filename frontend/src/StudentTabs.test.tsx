@@ -31,10 +31,10 @@ describe('HistoryTab', () => {
     expect(screen.queryByText('Thu, Nov 19')).not.toBeInTheDocument();
   });
 
-  it('marks completed sessions with a check, and shows No-show and Demo badges', () => {
+  it('shows a Completed badge on completed sessions, and No-show and Demo badges', () => {
     renderWithMantine(<HistoryTab data={history} loadFailed={false} />);
 
-    expect(screen.getAllByLabelText('Completed')).toHaveLength(2);
+    expect(screen.getAllByText('Completed')).toHaveLength(2);
     expect(screen.getAllByText('No-show')).toHaveLength(1);
     expect(screen.getAllByText('Demo')).toHaveLength(1);
   });
@@ -65,6 +65,12 @@ describe('PaymentsTab', () => {
     expect(screen.getByText('Dec 6 – Dec 12')).toBeInTheDocument();
     expect(screen.getByText('Nov 29 – Dec 5')).toBeInTheDocument();
     expect(screen.queryByText('Nov 22 – Nov 28')).not.toBeInTheDocument();
+  });
+
+  it('explains when charges and payments appear', () => {
+    renderWithMantine(<PaymentsTab data={payments} loadFailed={false} />);
+
+    expect(screen.getByText("Charges are added every Sunday for the previous week. Payments appear once we've received them.")).toBeInTheDocument();
   });
 
   it('shows payments as negative amounts with their date', () => {
