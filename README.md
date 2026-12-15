@@ -20,21 +20,34 @@ The `backend/` folder contains the AWS Lambda Functions:
 4. `verify_login_code` - `POST /login/verify`. Counts the attempt in the login attempts DynamoDB table first (a phone number locks after 5 incorrect codes in a row; a successful login resets the count), creates the Cognito user on first login, then runs the Cognito custom login with the entered code and returns the login tokens.
 5. `refresh_login` - `POST /login/refresh`. Exchanges the 14-day refresh token for new 1-hour tokens.
 6. `logout` - `POST /logout`. Revokes the refresh token.
+7. `students_api` - The parent/student portal's read-only data API, one Lambda that routes with AWS Lambda Powertools. API Gateway's Cognito authorizer checks the ID token first, and every request then looks up the students linked to the logged-in phone number (the Cognito username) in StudentsMetadataV2, so a removed number loses access immediately:
+   - `GET /students` - the linked students, each with their StudentsV2 balance, `studentTimezone` and next 3 upcoming sessions, so the home page needs one call however many students a phone has. Students are read 10 at a time in parallel.
+   - `GET /students/{studentName}/sessions/upcoming?limit=N` - the student's upcoming sessions, found by querying the Sessions table's `summary-utcStart-index` for the exact titles `<Student> Tutoring` and `<Student> Tutoring Demo`. Which sessions show matches the session reminders: none if the student has no `studentTimezone` or isn't in StudentsV2, and only sessions with both UTC times.
 
-`auth_challenge`, `send_login_code` and `verify_login_code` are invoked every minute with a `{"warmup": true}` event. On that event they only run their setup (read secrets, including the Turnstile secret for `send_login_code`, prepare the Twilio client, a 1-item DynamoDB read, and for `verify_login_code` a Cognito lookup of a non-existent `warmup` user) so real logins find them warm; they never send or check codes or write to any table.
+`auth_challenge`, `send_login_code`, `verify_login_code` and `students_api` are invoked every minute with a `{"warmup": true}` event. On that event they only run their setup (read secrets, including the Turnstile secret for `send_login_code`, prepare the Twilio client, a 1-item DynamoDB read, for `verify_login_code` a Cognito lookup of a non-existent `warmup` user, and for `students_api` a lookup of a non-existent `warmup` student and session) so real logins find them warm; they never send or check codes or write to any table.
 
 `verify_service_setup`, `send_login_code` and `auth_challenge` call Twilio with a Restricted API key that can only use Twilio Verify, read from the `mathpracs-web-app-twilio-credentials` secret (see the MathPracsWebAppCDK README for setup).
 
 `send_login_code` reads the Cloudflare Turnstile secret key from the `mathpracs-web-app-turnstile-credentials` secret (see the MathPracsWebAppCDK README for setup).
 
 `verify_login_code`, `refresh_login` and `logout` read the Cognito App Client secret from AWS Secrets Manager and reuse it for up to 1 hour.
-7. `alarm_notifier` - Posts AWS CloudWatch alarm notifications (from AWS SNS) to the `#web-app` Discord channel.
+8. `alarm_notifier` - Posts AWS CloudWatch alarm notifications (from AWS SNS) to the `#web-app` Discord channel.
 
 To run the frontend locally (layout only: login works on the deployed stages, since the API only accepts requests from the CloudFront address and `config.json` only exists there):
 ```bash
 cd frontend
 npm install
 npm run dev
+```
+
+### Running The Unit Tests (Required Before Every Pull Request)
+
+Run the unit tests locally and make sure they pass before raising a Pull Request. The CodePipeline in MathPracsWebAppCDK also runs them before deploying, and stops without deploying to Beta or Prod if any fail. The tests use pytest, with moto standing in for DynamoDB and CloudWatch, so they never touch AWS. Each Lambda with tests has a `tests/` folder and runs on its own (currently `students_api`):
+```bash
+cd backend/students_api
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r ../requirements-test.txt
+python -m pytest
 ```
 
 ### What Are The Components
