@@ -46,8 +46,13 @@ Run the unit tests locally and make sure they pass before raising a Pull Request
 ```bash
 cd backend/students_api
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt -r ../requirements-test.txt
+pip install --require-hashes -r requirements-dev.txt
 python -m pytest
+```
+
+Python dependencies are pinned to exact versions with hashes, so the pipeline installs exactly what was tested. Each Lambda lists the packages it uses directly in `requirements.in` (test tools are added in `requirements-dev.in`); never edit the `.txt` files by hand. To add or upgrade a package, edit the `.in` file, then regenerate both `.txt` files under Python 3.10 (the Lambda runtime) with pip-tools, from the Lambda's folder:
+```bash
+finch run --rm -v "$PWD":/w -w /w public.ecr.aws/docker/library/python:3.10 sh -c "pip install -q pip-tools && pip-compile -q --generate-hashes --allow-unsafe --strip-extras -o requirements.txt requirements.in && pip-compile -q --generate-hashes --allow-unsafe --strip-extras -o requirements-dev.txt requirements-dev.in"
 ```
 
 The frontend has its own unit tests, using Vitest and React Testing Library (in `frontend/src/*.test.tsx`):

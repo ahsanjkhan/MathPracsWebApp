@@ -166,7 +166,7 @@ def get_student(student_name: str) -> Optional[Dict]:
 def parse_limit(raw_limit: Optional[str]) -> Optional[int]:
     if raw_limit is None:
         return None
-    if not raw_limit.isdigit() or not MIN_SESSIONS_LIMIT <= int(raw_limit) <= MAX_SESSIONS_LIMIT:
+    if not raw_limit.isascii() or not raw_limit.isdigit() or len(raw_limit) > MAX_SESSIONS_LIMIT_DIGITS or not MIN_SESSIONS_LIMIT <= int(raw_limit) <= MAX_SESSIONS_LIMIT:
         raise BadRequestError(MESSAGE_INVALID_LIMIT)
     return int(raw_limit)
 

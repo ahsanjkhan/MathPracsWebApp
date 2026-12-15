@@ -201,7 +201,7 @@ def test_upcoming_sessions_for_a_student_not_linked_to_the_phone_returns_404(lam
     assert status == 404
 
 
-@pytest.mark.parametrize('limit', ['0', '51', 'abc', '-1'])
+@pytest.mark.parametrize('limit', ['0', '51', 'abc', '-1', '²', '٣', '1' * 5000])
 def test_upcoming_sessions_rejects_an_invalid_limit(lambda_function, limit):
     status, _ = call(lambda_function, upcoming_sessions_event('Isaac SAT', query={'limit': limit}))
 
