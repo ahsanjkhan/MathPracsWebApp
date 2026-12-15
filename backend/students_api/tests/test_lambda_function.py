@@ -17,8 +17,8 @@ def iso_utc(delta: timedelta) -> str:
     return (datetime.now(timezone.utc) + delta).isoformat(timespec='seconds')
 
 
-def put_session(sessions_table, session_id: str, summary: str, start_delta: timedelta, has_end: bool = True) -> None:
-    item = {'tutorId': 'tutor-1', 'sessionId': session_id, 'summary': summary, 'utcStart': iso_utc(start_delta)}
+def put_session(sessions_table, session_id: str, summary: str, start_delta: timedelta, has_end: bool = True, tutor_id: str = 'tutor-1') -> None:
+    item = {'tutorId': tutor_id, 'sessionId': session_id, 'summary': summary, 'utcStart': iso_utc(start_delta)}
     if has_end:
         item['utcEnd'] = iso_utc(start_delta + timedelta(hours=1))
     sessions_table.put_item(Item=item)
@@ -32,6 +32,7 @@ def lambda_function(monkeypatch):
     monkeypatch.setenv('STUDENTS_METADATA_TABLE_NAME', 'StudentsMetadataV2')
     monkeypatch.setenv('STUDENTS_TABLE_NAME', 'StudentsV2')
     monkeypatch.setenv('SESSIONS_TABLE_NAME', 'Sessions')
+    monkeypatch.setenv('TUTORS_TABLE_NAME', 'TutorsV2')
     monkeypatch.setenv('SESSIONS_SUMMARY_UTC_START_INDEX_NAME', INDEX_NAME)
     monkeypatch.setenv('ALLOWED_ORIGIN', ALLOWED_ORIGIN)
 
@@ -66,6 +67,14 @@ def lambda_function(monkeypatch):
             BillingMode='PAY_PER_REQUEST',
         )
 
+        tutors_table = dynamodb.create_table(
+            TableName='TutorsV2',
+            KeySchema=[{'AttributeName': 'tutorId', 'KeyType': 'HASH'}],
+            AttributeDefinitions=[{'AttributeName': 'tutorId', 'AttributeType': 'S'}],
+            BillingMode='PAY_PER_REQUEST',
+        )
+        tutors_table.put_item(Item={'tutorId': 'tutor-1', 'tutorName': 'Ibrahim', 'displayName': 'Ibrahim Tutoring Schedule', 'balance': 500})
+
         metadata_table.put_item(Item={'studentName': 'Isaac SAT', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': False}}})
         metadata_table.put_item(Item={'studentName': 'Maya', 'studentTimezone': 'America/New_York', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
         metadata_table.put_item(Item={'studentName': 'No Timezone', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
@@ -86,7 +95,7 @@ def lambda_function(monkeypatch):
         put_session(sessions_table, 'proposed', 'Isaac SAT Tutoring (Proposed)', timedelta(hours=60))
         put_session(sessions_table, 'lowercase', 'Isaac SAT tutoring', timedelta(hours=12))
         put_session(sessions_table, 'no-end', 'Isaac SAT Tutoring', timedelta(hours=6), has_end=False)
-        put_session(sessions_table, 'maya-day1', 'Maya Tutoring', timedelta(days=1))
+        put_session(sessions_table, 'maya-half-day', 'Maya Tutoring', timedelta(hours=12), tutor_id='tutor-missing')
         put_session(sessions_table, 'no-timezone-day1', 'No Timezone Tutoring', timedelta(days=1))
         put_session(sessions_table, 'other-day1', 'Other Kid Tutoring', timedelta(days=1))
 
@@ -142,7 +151,7 @@ def test_list_students_returns_linked_students_with_next_three_sessions(lambda_f
 
     assert status == 200
     students = {student['studentName']: student for student in body['students']}
-    assert [student['studentName'] for student in body['students']] == ['Isaac SAT', 'Maya', 'No Timezone']
+    assert [student['studentName'] for student in body['students']] == ['Maya', 'Isaac SAT', 'No Timezone']
 
     isaac = students['Isaac SAT']
     assert isaac['balance'] == 120
@@ -232,3 +241,27 @@ def test_an_unexpected_error_returns_500_with_the_frontend_origin(lambda_functio
     assert response['statusCode'] == 500
     assert response['headers']['Access-Control-Allow-Origin'] == ALLOWED_ORIGIN
     assert json.loads(response['body']) == {'message': 'Something went wrong. Please try again later.'}
+
+
+def test_sessions_include_the_tutor_name_and_nothing_else_about_the_tutor(lambda_function):
+    status, body = call(lambda_function, students_event())
+
+    assert status == 200
+    students = {student['studentName']: student for student in body['students']}
+    assert {session['tutorName'] for session in students['Isaac SAT']['upcomingSessions']} == {'Ibrahim'}
+    assert all(set(session) == {'utcStart', 'utcEnd', 'isDemo', 'tutorName'} for session in students['Isaac SAT']['upcomingSessions'])
+
+
+def test_a_session_whose_tutor_is_not_found_has_no_tutor_name(lambda_function):
+    status, body = call(lambda_function, students_event())
+
+    assert status == 200
+    students = {student['studentName']: student for student in body['students']}
+    assert students['Maya']['upcomingSessions'][0]['tutorName'] is None
+
+
+def test_the_upcoming_sessions_route_includes_the_tutor_name(lambda_function):
+    status, body = call(lambda_function, upcoming_sessions_event('Isaac SAT'))
+
+    assert status == 200
+    assert {session['tutorName'] for session in body['sessions']} == {'Ibrahim'}

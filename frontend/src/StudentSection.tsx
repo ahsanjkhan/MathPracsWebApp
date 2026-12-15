@@ -5,6 +5,7 @@ export interface UpcomingSession {
   utcStart: string;
   utcEnd: string;
   isDemo: boolean;
+  tutorName: string | null;
 }
 
 export interface StudentSummary {
@@ -52,10 +53,19 @@ export default function StudentSection({ student }: { student: StudentSummary })
                 <Group justify="space-between" align="flex-start" wrap="nowrap" py="xs">
                   <Stack gap={4} align="flex-start">
                     <Text>{formatSessionDate(session.utcStart, timeZone)}</Text>
-                    {session.isDemo && (
-                      <Badge color="gold" variant="light">
-                        Demo
-                      </Badge>
+                    {(session.isDemo || session.tutorName) && (
+                      <Group gap="xs">
+                        {session.isDemo && (
+                          <Badge color="gold" variant="light">
+                            Demo
+                          </Badge>
+                        )}
+                        {session.tutorName && (
+                          <Badge color="navy" variant="light">
+                            With {session.tutorName}
+                          </Badge>
+                        )}
+                      </Group>
                     )}
                   </Stack>
                   <Text c="dimmed" ta="right">

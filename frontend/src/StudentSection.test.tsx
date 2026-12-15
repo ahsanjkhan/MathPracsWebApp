@@ -8,8 +8,8 @@ const student: StudentSummary = {
   balance: 120,
   timezone: 'America/Chicago',
   upcomingSessions: [
-    { utcStart: '2026-12-16T00:00:00+00:00', utcEnd: '2026-12-16T01:00:00+00:00', isDemo: false },
-    { utcStart: '2026-12-17T00:00:00+00:00', utcEnd: '2026-12-17T01:00:00+00:00', isDemo: true },
+    { utcStart: '2026-12-16T00:00:00+00:00', utcEnd: '2026-12-16T01:00:00+00:00', isDemo: false, tutorName: 'Ibrahim' },
+    { utcStart: '2026-12-17T00:00:00+00:00', utcEnd: '2026-12-17T01:00:00+00:00', isDemo: true, tutorName: null },
   ],
 };
 
@@ -47,5 +47,11 @@ describe('StudentSection', () => {
 
     expect(screen.getByText('No upcoming sessions')).toBeInTheDocument();
     expect(screen.queryByText('Tue, Dec 15')).not.toBeInTheDocument();
+  });
+
+  it('shows the tutor badge only on sessions with a tutor name', () => {
+    renderWithMantine(<StudentSection student={student} />);
+
+    expect(screen.getAllByText('With Ibrahim')).toHaveLength(1);
   });
 });
