@@ -56,8 +56,9 @@ def list_students() -> Dict[str, List[Dict[str, Union[str, float, None, List[Dic
     linked_students = get_linked_students(get_username())
 
     students = [student for student in student_reads_executor.map(build_student_summary, linked_students) if student]
+    attach_tutor_names([session for student in students for session in student[RESPONSE_KEY_UPCOMING_SESSIONS]])
     print(f"Listed {len(students)} student(s)")
-    return {RESPONSE_KEY_STUDENTS: sorted(students, key=lambda student: student[RESPONSE_KEY_STUDENT_NAME])}
+    return {RESPONSE_KEY_STUDENTS: sorted(students, key=student_sort_key)}
 
 
 @app.get(ROUTE_UPCOMING_SESSIONS)
@@ -73,6 +74,7 @@ def list_upcoming_sessions(student_name: str) -> Dict[str, Union[Optional[str], 
     student_timezone = student_metadata.get(DYNAMODB_KEY_STUDENT_TIMEZONE)
     student = get_student(student_name)
     sessions = get_upcoming_sessions(student_name, student_timezone, student, limit)
+    attach_tutor_names(sessions)
 
     print(f"Listed {len(sessions)} upcoming session(s)")
     return {RESPONSE_KEY_TIMEZONE: student_timezone, RESPONSE_KEY_SESSIONS: sessions}
@@ -124,7 +126,37 @@ def get_upcoming_sessions(student_name: str, student_timezone: Optional[str], st
         RESPONSE_KEY_UTC_START: session[DYNAMODB_KEY_UTC_START],
         RESPONSE_KEY_UTC_END: session[DYNAMODB_KEY_UTC_END],
         RESPONSE_KEY_IS_DEMO: session[DYNAMODB_KEY_SUMMARY] == demo_summary,
+        RESPONSE_KEY_TUTOR_ID: session.get(DYNAMODB_KEY_TUTOR_ID),
     } for session in sessions]
+
+
+def student_sort_key(student: Dict) -> tuple:
+    upcoming_sessions = student[RESPONSE_KEY_UPCOMING_SESSIONS]
+    if upcoming_sessions:
+        return (0, upcoming_sessions[0][RESPONSE_KEY_UTC_START], student[RESPONSE_KEY_STUDENT_NAME])
+    return (1, '', student[RESPONSE_KEY_STUDENT_NAME])
+
+
+def attach_tutor_names(sessions: List[Dict]) -> None:
+    tutor_ids = sorted({session[RESPONSE_KEY_TUTOR_ID] for session in sessions if session.get(RESPONSE_KEY_TUTOR_ID)})
+    tutor_names = dict(zip(tutor_ids, student_reads_executor.map(get_tutor_name, tutor_ids)))
+    for session in sessions:
+        session[RESPONSE_KEY_TUTOR_NAME] = tutor_names.get(session.pop(RESPONSE_KEY_TUTOR_ID, None))
+
+
+def get_tutor_name(tutor_id: str) -> Optional[str]:
+    try:
+        item = dynamodb_client.get_item(
+            TableName=os.environ.get(ENV_TUTORS_TABLE_NAME),
+            Key={DYNAMODB_KEY_TUTOR_ID: {DYNAMODB_TYPE_STRING: tutor_id}},
+            ProjectionExpression='#tutorId, #tutorName',
+            ExpressionAttributeNames={'#tutorId': DYNAMODB_KEY_TUTOR_ID, '#tutorName': DYNAMODB_KEY_TUTOR_NAME}
+        ).get('Item')
+    except Exception as e:
+        print(f"Failed to read tutor from TutorsV2: {e}")
+        emit_metric("TutorInfoDDB", "GetTutorException")
+        raise
+    return deserialize_item(item).get(DYNAMODB_KEY_TUTOR_NAME) if item else None
 
 
 def deserialize_item(item: Dict) -> Dict:
@@ -225,6 +257,7 @@ def warm_up() -> None:
             Key={DYNAMODB_KEY_STUDENT_NAME: {DYNAMODB_TYPE_STRING: WARMUP_STUDENT_NAME}}
         )
         query_upcoming_sessions(os.environ.get(ENV_SESSIONS_SUMMARY_UTC_START_INDEX_NAME), WARMUP_STUDENT_NAME, WARMUP_STUDENT_NAME, 1)
+        get_tutor_name(WARMUP_STUDENT_NAME)
         student_reads_executor.submit(deserialize_item, {}).result()
     except Exception as e:
         print(f"Warm-up failed: {e}")
