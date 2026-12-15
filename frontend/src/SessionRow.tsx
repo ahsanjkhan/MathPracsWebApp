@@ -1,6 +1,6 @@
-import { Badge, Box, Divider, Group, Stack, Text, ThemeIcon } from '@mantine/core';
+import { Badge, Box, Divider, Group, Stack, Text } from '@mantine/core';
 import { IconCircleCheck } from '@tabler/icons-react';
-import { ICON_SIZE } from './constants';
+import { ICON_SIZE_SMALL } from './constants';
 import { formatSessionDate, formatSessionTime } from './format';
 
 export interface SessionRowProps {
@@ -19,20 +19,18 @@ export default function SessionRow({ utcStart, utcEnd, timeZone, isDemo, isNoSho
       <Divider />
       <Stack gap={4} py="xs">
         <Group justify="space-between" wrap="nowrap">
-          <Group gap={6} wrap="nowrap">
-            {isCompleted && (
-              <ThemeIcon color="green" variant="transparent" size="sm">
-                <IconCircleCheck size={ICON_SIZE} aria-label="Completed" />
-              </ThemeIcon>
-            )}
-            <Text>{formatSessionDate(utcStart, timeZone)}</Text>
-          </Group>
+          <Text>{formatSessionDate(utcStart, timeZone)}</Text>
           <Text c="dimmed" ta="right">
             {formatSessionTime(utcStart, utcEnd, timeZone)}
           </Text>
         </Group>
-        {(isDemo || isNoShow || tutorName) && (
+        {(isCompleted || isDemo || isNoShow || tutorName) && (
           <Group gap="xs">
+            {isCompleted && (
+              <Badge color="green" variant="light" leftSection={<IconCircleCheck size={ICON_SIZE_SMALL} />}>
+                Completed
+              </Badge>
+            )}
             {isNoShow && (
               <Badge color="red" variant="light">
                 No-show

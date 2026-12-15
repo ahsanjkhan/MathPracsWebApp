@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Box, Center, Divider, Group, Loader, Paper, Stack, Text } from '@mantine/core';
-import { ENTRY_TYPE_CHARGE, MESSAGE_UNKNOWN_ERROR, SESSION_KIND_DEMO, SESSION_KIND_NO_SHOW } from './constants';
+import { IconInfoCircle } from '@tabler/icons-react';
+import { ENTRY_TYPE_CHARGE, ICON_SIZE_SMALL, MESSAGE_PAYMENTS_UPDATE_NOTE, MESSAGE_UNKNOWN_ERROR, SESSION_KIND_DEMO, SESSION_KIND_NO_SHOW } from './constants';
 import {
   formatBalance,
   formatCurrency,
@@ -153,6 +154,9 @@ function PaymentsList({ data }: { data: PaymentsResponse }) {
           {formatBalance(data.balance)}
         </Text>
       </Paper>
+      <Text size="xs" c="dimmed">
+        <IconInfoCircle size={ICON_SIZE_SMALL} /> {MESSAGE_PAYMENTS_UPDATE_NOTE}
+      </Text>
       <MonthControl months={months} value={month} onChange={setMonth} />
       {entries.length === 0 ? (
         <Text c="dimmed">No charges or payments in {formatMonthKey(month)}</Text>

@@ -34,6 +34,7 @@ export const LOCALE = 'en-US';
 export const CURRENCY = 'USD';
 
 export const MESSAGE_UNKNOWN_ERROR = 'Something went wrong. Please try again later.';
+export const MESSAGE_PAYMENTS_UPDATE_NOTE = "Charges are added every Sunday for the previous week. Payments appear once we've received them.";
 
 export const ICON_SIZE_SMALL = 14;
 export const ICON_SIZE = 18;
