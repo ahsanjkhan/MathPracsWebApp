@@ -1,7 +1,7 @@
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Union
 from urllib.parse import unquote
 
@@ -66,10 +66,7 @@ def list_upcoming_sessions(student_name: str) -> Dict[str, Union[Optional[str], 
     student_name = unquote(student_name)
     limit = parse_limit(app.current_event.get_query_string_value(QUERY_PARAM_LIMIT))
 
-    student_metadata = next((item for item in get_linked_students(get_username()) if item[DYNAMODB_KEY_STUDENT_NAME] == student_name), None)
-    if not student_metadata:
-        print("Upcoming sessions requested for a student not linked to this phone number")
-        raise NotFoundError(MESSAGE_STUDENT_NOT_FOUND)
+    student_metadata = find_linked_student(student_name)
 
     student_timezone = student_metadata.get(DYNAMODB_KEY_STUDENT_TIMEZONE)
     student = get_student(student_name)
@@ -78,6 +75,105 @@ def list_upcoming_sessions(student_name: str) -> Dict[str, Union[Optional[str], 
 
     print(f"Listed {len(sessions)} upcoming session(s)")
     return {RESPONSE_KEY_TIMEZONE: student_timezone, RESPONSE_KEY_SESSIONS: sessions}
+
+
+@app.get(ROUTE_SESSION_HISTORY)
+def list_session_history(student_name: str) -> Dict[str, Union[Optional[str], List[Dict[str, Optional[str]]]]]:
+    student_name = unquote(student_name)
+    student_metadata = find_linked_student(student_name)
+
+    student_timezone = student_metadata.get(DYNAMODB_KEY_STUDENT_TIMEZONE)
+    if not student_timezone:
+        print(f"Unknown timezone for student {student_name}")
+        return {RESPONSE_KEY_TIMEZONE: None, RESPONSE_KEY_SESSIONS: []}
+
+    if not get_student(student_name):
+        print(f"Student not found in StudentsV2: {student_name}")
+        return {RESPONSE_KEY_TIMEZONE: student_timezone, RESPONSE_KEY_SESSIONS: []}
+
+    index_name = os.environ.get(ENV_SESSIONS_SUMMARY_UTC_START_INDEX_NAME)
+    now_utc = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    summary_kinds = {
+        SESSION_SUMMARY_FORMAT.format(student_name=student_name): SESSION_KIND_REGULAR,
+        DEMO_SESSION_SUMMARY_FORMAT.format(student_name=student_name): SESSION_KIND_DEMO,
+        NO_SHOW_SESSION_SUMMARY_FORMAT.format(student_name=student_name): SESSION_KIND_NO_SHOW,
+    }
+
+    try:
+        past_sessions = []
+        for summary in summary_kinds:
+            past_sessions.extend(query_past_sessions(index_name, summary, now_utc))
+    except Exception as e:
+        print(f"Failed to query sessions index: {e}")
+        emit_metric("SessionsDDB", "QueryException")
+        raise
+
+    completed_sessions = sorted(
+        (session for session in past_sessions if session.get(DYNAMODB_KEY_UTC_END) and session[DYNAMODB_KEY_UTC_END] <= now_utc),
+        key=lambda session: session[DYNAMODB_KEY_UTC_START],
+        reverse=True
+    )
+    sessions = [{
+        RESPONSE_KEY_UTC_START: session[DYNAMODB_KEY_UTC_START],
+        RESPONSE_KEY_UTC_END: session[DYNAMODB_KEY_UTC_END],
+        RESPONSE_KEY_KIND: summary_kinds[session[DYNAMODB_KEY_SUMMARY]],
+        RESPONSE_KEY_TUTOR_ID: session.get(DYNAMODB_KEY_TUTOR_ID),
+    } for session in completed_sessions]
+    attach_tutor_names(sessions)
+
+    print(f"Listed {len(sessions)} past session(s)")
+    return {RESPONSE_KEY_TIMEZONE: student_timezone, RESPONSE_KEY_SESSIONS: sessions}
+
+
+@app.get(ROUTE_PAYMENTS)
+def list_payments(student_name: str) -> Dict[str, Union[str, float, List[Dict[str, Union[str, float]]]]]:
+    student_name = unquote(student_name)
+    student_metadata = find_linked_student(student_name)
+
+    student = get_student(student_name)
+    if not student:
+        print(f"Payments requested for a student not in StudentsV2: {student_name}")
+        raise NotFoundError(MESSAGE_STUDENT_NOT_FOUND)
+
+    try:
+        transactions = query_transactions(student_name)
+    except Exception as e:
+        print(f"Failed to query transactions: {e}")
+        emit_metric("TransactionsDDB", "QueryTransactionsException")
+        raise
+
+    entries = []
+    for transaction in sorted(transactions, key=lambda item: item[DYNAMODB_KEY_TIMESTAMP], reverse=True):
+        transaction_type = transaction.get(DYNAMODB_KEY_TRANSACTION_TYPE)
+        amount = float(transaction.get(DYNAMODB_KEY_AMOUNT, 0))
+        if transaction_type == TRANSACTION_TYPE_DEBIT:
+            week_start, week_end = get_billed_week_range(transaction[DYNAMODB_KEY_TIMESTAMP])
+            entries.append({RESPONSE_KEY_TYPE: ENTRY_TYPE_CHARGE, RESPONSE_KEY_AMOUNT: amount, RESPONSE_KEY_WEEK_START: week_start, RESPONSE_KEY_WEEK_END: week_end})
+        elif transaction_type == TRANSACTION_TYPE_CREDIT:
+            entries.append({RESPONSE_KEY_TYPE: ENTRY_TYPE_PAYMENT, RESPONSE_KEY_AMOUNT: amount, RESPONSE_KEY_TIMESTAMP: transaction[DYNAMODB_KEY_TIMESTAMP]})
+
+    print(f"Listed {len(entries)} charge and payment entries")
+    return {
+        RESPONSE_KEY_TIMEZONE: student_metadata.get(DYNAMODB_KEY_STUDENT_TIMEZONE) or BILLING_TIMEZONE,
+        RESPONSE_KEY_BALANCE: float(student.get(DYNAMODB_KEY_BALANCE, 0)),
+        RESPONSE_KEY_ENTRIES: entries,
+    }
+
+
+def find_linked_student(student_name: str) -> Dict:
+    student_metadata = next((item for item in get_linked_students(get_username()) if item[DYNAMODB_KEY_STUDENT_NAME] == student_name), None)
+    if not student_metadata:
+        print("Student data requested for a student not linked to this phone number")
+        raise NotFoundError(MESSAGE_STUDENT_NOT_FOUND)
+    return student_metadata
+
+
+def get_billed_week_range(charge_timestamp: str) -> tuple:
+    charge_date = datetime.fromisoformat(charge_timestamp).astimezone(timezone.utc).date()
+    days_since_sunday = (charge_date.weekday() + 1) % 7
+    week_start = charge_date - timedelta(days=days_since_sunday + 7)
+    week_end = week_start + timedelta(days=6)
+    return week_start.isoformat(), week_end.isoformat()
 
 
 def build_student_summary(student_metadata: Dict) -> Optional[Dict[str, Union[str, float, None, List[Dict[str, Union[str, bool]]]]]]:
@@ -226,6 +322,39 @@ def query_upcoming_sessions(index_name: str, summary: str, now_utc: str, limit: 
     return [deserialize_item(session) for session in sessions]
 
 
+def query_past_sessions(index_name: str, summary: str, now_utc: str) -> List[Dict]:
+    query_arguments = {
+        'TableName': os.environ.get(ENV_SESSIONS_TABLE_NAME),
+        'IndexName': index_name,
+        'KeyConditionExpression': '#summary = :summary AND #utcStart < :now',
+        'ExpressionAttributeNames': {'#summary': DYNAMODB_KEY_SUMMARY, '#utcStart': DYNAMODB_KEY_UTC_START},
+        'ExpressionAttributeValues': {':summary': {DYNAMODB_TYPE_STRING: summary}, ':now': {DYNAMODB_TYPE_STRING: now_utc}},
+    }
+    return query_all_items(query_arguments)
+
+
+def query_transactions(student_name: str) -> List[Dict]:
+    query_arguments = {
+        'TableName': os.environ.get(ENV_TRANSACTIONS_TABLE_NAME),
+        'KeyConditionExpression': '#studentName = :studentName',
+        'ExpressionAttributeNames': {'#studentName': DYNAMODB_KEY_STUDENT_NAME},
+        'ExpressionAttributeValues': {':studentName': {DYNAMODB_TYPE_STRING: student_name}},
+    }
+    return query_all_items(query_arguments)
+
+
+def query_all_items(query_arguments: Dict) -> List[Dict]:
+    items = []
+    response = dynamodb_client.query(**query_arguments)
+    items.extend(response.get('Items', []))
+
+    while 'LastEvaluatedKey' in response:
+        response = dynamodb_client.query(ExclusiveStartKey=response['LastEvaluatedKey'], **query_arguments)
+        items.extend(response.get('Items', []))
+
+    return [deserialize_item(item) for item in items]
+
+
 def scan_all_items_from_db(table_name: str) -> List[Dict]:
     db_items = []
     response = dynamodb_client.scan(TableName=table_name)
@@ -258,6 +387,7 @@ def warm_up() -> None:
         )
         query_upcoming_sessions(os.environ.get(ENV_SESSIONS_SUMMARY_UTC_START_INDEX_NAME), WARMUP_STUDENT_NAME, WARMUP_STUDENT_NAME, 1)
         get_tutor_name(WARMUP_STUDENT_NAME)
+        query_transactions(WARMUP_STUDENT_NAME)
         student_reads_executor.submit(deserialize_item, {}).result()
     except Exception as e:
         print(f"Warm-up failed: {e}")

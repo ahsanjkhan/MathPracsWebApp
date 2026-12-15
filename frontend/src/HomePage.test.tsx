@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthState } from './auth';
 import { AUTH_STORAGE_KEY } from './constants';
 import HomePage from './HomePage';
+import { MemoryRouter } from 'react-router-dom';
 import { renderWithMantine } from './test/render';
 
 const API_URL = 'https://api.example.com/prod/';
@@ -29,7 +30,7 @@ describe('HomePage', () => {
       ],
     });
 
-    renderWithMantine(<HomePage apiUrl={API_URL} auth={auth} onLoggedOut={vi.fn()} />);
+    renderWithMantine(<MemoryRouter><HomePage apiUrl={API_URL} auth={auth} onLoggedOut={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText('Isaac SAT')).toBeInTheDocument();
     expect(screen.getByText('Maya')).toBeInTheDocument();
@@ -43,7 +44,7 @@ describe('HomePage', () => {
     mockFetch(401, { message: 'Unauthorized' });
     const onLoggedOut = vi.fn();
 
-    renderWithMantine(<HomePage apiUrl={API_URL} auth={auth} onLoggedOut={onLoggedOut} />);
+    renderWithMantine(<MemoryRouter><HomePage apiUrl={API_URL} auth={auth} onLoggedOut={onLoggedOut} /></MemoryRouter>);
 
     await waitFor(() => expect(onLoggedOut).toHaveBeenCalled());
     expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
@@ -53,7 +54,7 @@ describe('HomePage', () => {
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
     mockFetch(500, { message: 'Something went wrong. Please try again later.' });
 
-    renderWithMantine(<HomePage apiUrl={API_URL} auth={auth} onLoggedOut={vi.fn()} />);
+    renderWithMantine(<MemoryRouter><HomePage apiUrl={API_URL} auth={auth} onLoggedOut={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText('Something went wrong. Please try again later.')).toBeInTheDocument();
   });

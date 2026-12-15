@@ -10,9 +10,23 @@ export const API_PATH_LOGIN_VERIFY = 'login/verify';
 export const API_PATH_LOGIN_REFRESH = 'login/refresh';
 export const API_PATH_LOGOUT = 'logout';
 export const API_PATH_STUDENTS = 'students';
+export const API_PATH_UPCOMING_SESSIONS = 'sessions/upcoming';
+export const API_PATH_SESSION_HISTORY = 'sessions/history';
+export const API_PATH_PAYMENTS = 'payments';
+
+export const STUDENT_TAB_UPCOMING = 'upcoming';
+export const STUDENT_TAB_HISTORY = 'history';
+export const STUDENT_TAB_PAYMENTS = 'payments';
+export const HISTORY_FIRST_MONTH = '2026-01';
+
+export const SESSION_KIND_DEMO = 'demo';
+export const SESSION_KIND_NO_SHOW = 'noShow';
+export const ENTRY_TYPE_CHARGE = 'charge';
 
 export const ROUTE_HOME = '/';
 export const ROUTE_LOGIN = '/login';
+export const ROUTE_STUDENT = '/students/:studentName';
+export const ROUTE_STUDENT_TAB = '/students/:studentName/:tab';
 
 export const HTTP_STATUS_UNAUTHORIZED = 401;
 export const LOCALE = 'en-US';

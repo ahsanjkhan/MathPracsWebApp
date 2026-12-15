@@ -33,6 +33,7 @@ def lambda_function(monkeypatch):
     monkeypatch.setenv('STUDENTS_TABLE_NAME', 'StudentsV2')
     monkeypatch.setenv('SESSIONS_TABLE_NAME', 'Sessions')
     monkeypatch.setenv('TUTORS_TABLE_NAME', 'TutorsV2')
+    monkeypatch.setenv('TRANSACTIONS_TABLE_NAME', 'Transactions')
     monkeypatch.setenv('SESSIONS_SUMMARY_UTC_START_INDEX_NAME', INDEX_NAME)
     monkeypatch.setenv('ALLOWED_ORIGIN', ALLOWED_ORIGIN)
 
@@ -73,6 +74,21 @@ def lambda_function(monkeypatch):
             AttributeDefinitions=[{'AttributeName': 'tutorId', 'AttributeType': 'S'}],
             BillingMode='PAY_PER_REQUEST',
         )
+        transactions_table = dynamodb.create_table(
+            TableName='Transactions',
+            KeySchema=[{'AttributeName': 'studentName', 'KeyType': 'HASH'}, {'AttributeName': 'transactionKey', 'KeyType': 'RANGE'}],
+            AttributeDefinitions=[{'AttributeName': 'studentName', 'AttributeType': 'S'}, {'AttributeName': 'transactionKey', 'AttributeType': 'S'}],
+            BillingMode='PAY_PER_REQUEST',
+        )
+        for transaction_type, timestamp, amount, action_by in [
+            ('DEBIT', '2026-12-06T18:00:03.123456+00:00', 120, 'mathpracs-student-payment-reminder'),
+            ('CREDIT', '2026-12-09T15:30:00+00:00', 120, 'ahsan'),
+            ('DEBIT', '2026-12-13T18:00:02+00:00', 90, 'mathpracs-student-payment-reminder'),
+            ('DEBIT', '2026-11-29T18:00:00+00:00', 60, 'mathpracs-student-payment-reminder'),
+        ]:
+            transactions_table.put_item(Item={'studentName': 'Isaac SAT', 'transactionKey': f'{transaction_type}#{timestamp}', 'transactionType': transaction_type, 'amount': amount, 'actionBy': action_by, 'timestamp': timestamp})
+        transactions_table.put_item(Item={'studentName': 'Other Kid', 'transactionKey': 'DEBIT#2026-12-06T18:00:00+00:00', 'transactionType': 'DEBIT', 'amount': 999, 'actionBy': 'mathpracs-student-payment-reminder', 'timestamp': '2026-12-06T18:00:00+00:00'})
+
         tutors_table.put_item(Item={'tutorId': 'tutor-1', 'tutorName': 'Ibrahim', 'displayName': 'Ibrahim Tutoring Schedule', 'balance': 500})
 
         metadata_table.put_item(Item={'studentName': 'Isaac SAT', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': False}}})
@@ -87,6 +103,11 @@ def lambda_function(monkeypatch):
         students_table.put_item(Item={'studentName': 'Other Kid', 'balance': 10})
 
         put_session(sessions_table, 'past', 'Isaac SAT Tutoring', timedelta(days=-1))
+        put_session(sessions_table, 'past-demo', 'Isaac SAT Tutoring Demo', timedelta(days=-3))
+        put_session(sessions_table, 'past-no-show', 'Isaac SAT Tutoring (no-show)', timedelta(days=-2))
+        put_session(sessions_table, 'past-no-end', 'Isaac SAT Tutoring', timedelta(days=-4), has_end=False)
+        put_session(sessions_table, 'past-proposed', 'Isaac SAT Tutoring (Proposed)', timedelta(days=-5))
+        put_session(sessions_table, 'in-progress', 'Isaac SAT Tutoring', timedelta(minutes=-30))
         put_session(sessions_table, 'day1', 'Isaac SAT Tutoring', timedelta(days=1))
         put_session(sessions_table, 'day2-demo', 'Isaac SAT Tutoring Demo', timedelta(days=2))
         put_session(sessions_table, 'day3', 'Isaac SAT Tutoring', timedelta(days=3))
@@ -265,3 +286,77 @@ def test_the_upcoming_sessions_route_includes_the_tutor_name(lambda_function):
 
     assert status == 200
     assert {session['tutorName'] for session in body['sessions']} == {'Ibrahim'}
+
+
+def history_event(student_path_name: str, username=PHONE_NUMBER) -> dict:
+    return api_event(
+        f'/students/{student_path_name}/sessions/history',
+        '/students/{studentName}/sessions/history',
+        path_parameters={'studentName': student_path_name},
+        username=username,
+    )
+
+
+def payments_event(student_path_name: str, username=PHONE_NUMBER) -> dict:
+    return api_event(
+        f'/students/{student_path_name}/payments',
+        '/students/{studentName}/payments',
+        path_parameters={'studentName': student_path_name},
+        username=username,
+    )
+
+
+def test_history_lists_completed_sessions_newest_first_with_their_kind_and_tutor(lambda_function):
+    status, body = call(lambda_function, history_event('Isaac SAT'))
+
+    assert status == 200
+    assert body['timezone'] == 'America/Chicago'
+    assert [session['kind'] for session in body['sessions']] == ['regular', 'noShow', 'demo']
+    assert {session['tutorName'] for session in body['sessions']} == {'Ibrahim'}
+    assert all(set(session) == {'utcStart', 'utcEnd', 'kind', 'tutorName'} for session in body['sessions'])
+
+
+def test_history_is_empty_for_a_student_without_a_timezone(lambda_function):
+    status, body = call(lambda_function, history_event('No Timezone'))
+
+    assert status == 200
+    assert body == {'timezone': None, 'sessions': []}
+
+
+def test_history_for_a_student_not_linked_to_the_phone_returns_404(lambda_function):
+    status, _ = call(lambda_function, history_event('Other Kid'))
+
+    assert status == 404
+
+
+def test_payments_list_charges_with_their_billed_week_and_payments_without_who_collected_them(lambda_function):
+    status, body = call(lambda_function, payments_event('Isaac SAT'))
+
+    assert status == 200
+    assert body['balance'] == 120
+    assert body['timezone'] == 'America/Chicago'
+    assert body['entries'] == [
+        {'type': 'charge', 'amount': 90, 'weekStart': '2026-12-06', 'weekEnd': '2026-12-12'},
+        {'type': 'payment', 'amount': 120, 'timestamp': '2026-12-09T15:30:00+00:00'},
+        {'type': 'charge', 'amount': 120, 'weekStart': '2026-11-29', 'weekEnd': '2026-12-05'},
+        {'type': 'charge', 'amount': 60, 'weekStart': '2026-11-22', 'weekEnd': '2026-11-28'},
+    ]
+
+
+def test_payments_for_a_student_not_linked_to_the_phone_returns_404(lambda_function):
+    status, _ = call(lambda_function, payments_event('Other Kid'))
+
+    assert status == 404
+
+
+def test_payments_for_a_linked_student_missing_from_students_v2_returns_404(lambda_function):
+    status, _ = call(lambda_function, payments_event('Not In Students'))
+
+    assert status == 404
+
+
+def test_payments_fall_back_to_the_billing_timezone_when_the_student_has_none(lambda_function):
+    status, body = call(lambda_function, payments_event('No Timezone'))
+
+    assert status == 200
+    assert body == {'timezone': 'America/Chicago', 'balance': 50, 'entries': []}

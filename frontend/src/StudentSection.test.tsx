@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import StudentSection, { StudentSummary } from './StudentSection';
+import { MemoryRouter } from 'react-router-dom';
 import { renderWithMantine } from './test/render';
 
 const student: StudentSummary = {
@@ -15,7 +16,7 @@ const student: StudentSummary = {
 
 describe('StudentSection', () => {
   it('shows the student, the amount owed and each session in the student timezone', () => {
-    renderWithMantine(<StudentSection student={student} />);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
 
     expect(screen.getByText('Isaac SAT')).toBeInTheDocument();
     expect(screen.getByText('Balance: $120.00 owed')).toBeInTheDocument();
@@ -25,43 +26,49 @@ describe('StudentSection', () => {
   });
 
   it('shows the Demo badge only on demo sessions', () => {
-    renderWithMantine(<StudentSection student={student} />);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
 
     expect(screen.getAllByText('Demo')).toHaveLength(1);
   });
 
   it('shows a zero balance without the word owed', () => {
-    renderWithMantine(<StudentSection student={{ ...student, balance: 0 }} />);
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, balance: 0 }} /></MemoryRouter>);
 
     expect(screen.getByText('Balance: $0.00')).toBeInTheDocument();
   });
 
   it('says there are no upcoming sessions when there are none', () => {
-    renderWithMantine(<StudentSection student={{ ...student, upcomingSessions: [] }} />);
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, upcomingSessions: [] }} /></MemoryRouter>);
 
     expect(screen.getByText('No upcoming sessions')).toBeInTheDocument();
   });
 
   it('says there are no upcoming sessions when the student has no timezone', () => {
-    renderWithMantine(<StudentSection student={{ ...student, timezone: null }} />);
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, timezone: null }} /></MemoryRouter>);
 
     expect(screen.getByText('No upcoming sessions')).toBeInTheDocument();
     expect(screen.queryByText('Tue, Dec 15')).not.toBeInTheDocument();
   });
 
   it('shows the tutor badge only on sessions with a tutor name', () => {
-    renderWithMantine(<StudentSection student={student} />);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
 
     expect(screen.getAllByText('With Ibrahim')).toHaveLength(1);
   });
 
   it('shows the full tutor name in the badge', () => {
     renderWithMantine(
-      <StudentSection
-        student={{ ...student, upcomingSessions: [{ ...student.upcomingSessions[0], tutorName: 'Shabbar' }] }}
-      />,
+      <MemoryRouter>
+        <StudentSection student={{ ...student, upcomingSessions: [{ ...student.upcomingSessions[0], tutorName: 'Shabbar' }] }} />
+      </MemoryRouter>,
     );
 
     expect(screen.getByText('With Shabbar')).toBeInTheDocument();
+  });
+
+  it('links to the student page with View details', () => {
+    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+
+    expect(screen.getByText('View details').closest('a')).toHaveAttribute('href', '/students/Isaac%20SAT/upcoming');
   });
 });

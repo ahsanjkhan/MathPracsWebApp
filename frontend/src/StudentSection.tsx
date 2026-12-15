@@ -1,5 +1,8 @@
-import { Badge, Box, Card, Divider, Group, Stack, Text, Title } from '@mantine/core';
-import { CURRENCY, LOCALE } from './constants';
+import { Anchor, Card, Group, Stack, Text, Title } from '@mantine/core';
+import { Link } from 'react-router-dom';
+import { STUDENT_TAB_UPCOMING } from './constants';
+import { formatBalance } from './format';
+import SessionRow from './SessionRow';
 
 export interface UpcomingSession {
   utcStart: string;
@@ -15,21 +18,6 @@ export interface StudentSummary {
   upcomingSessions: UpcomingSession[];
 }
 
-function formatBalance(balance: number): string {
-  const amount = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY }).format(balance);
-  return balance > 0 ? `Balance: ${amount} owed` : `Balance: ${amount}`;
-}
-
-function formatSessionDate(utcStart: string, timeZone: string): string {
-  return new Intl.DateTimeFormat(LOCALE, { weekday: 'short', month: 'short', day: 'numeric', timeZone }).format(new Date(utcStart));
-}
-
-function formatSessionTime(utcStart: string, utcEnd: string, timeZone: string): string {
-  const start = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', minute: '2-digit', timeZone }).format(new Date(utcStart));
-  const end = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', minute: '2-digit', timeZone, timeZoneName: 'short' }).format(new Date(utcEnd));
-  return `${start} – ${end}`;
-}
-
 export default function StudentSection({ student }: { student: StudentSummary }) {
   const timeZone = student.timezone;
 
@@ -39,7 +27,7 @@ export default function StudentSection({ student }: { student: StudentSummary })
         <Group justify="space-between" align="baseline">
           <Title order={3}>{student.studentName}</Title>
           <Text size="sm" c="dimmed">
-            {formatBalance(student.balance)}
+            Balance: {formatBalance(student.balance)}
           </Text>
         </Group>
         <Text size="sm" c="dimmed">
@@ -48,36 +36,22 @@ export default function StudentSection({ student }: { student: StudentSummary })
         {timeZone && student.upcomingSessions.length > 0 ? (
           <Stack gap={0}>
             {student.upcomingSessions.map((session) => (
-              <Box key={session.utcStart}>
-                <Divider />
-                <Stack gap={4} py="xs">
-                  <Group justify="space-between" wrap="nowrap">
-                    <Text>{formatSessionDate(session.utcStart, timeZone)}</Text>
-                    <Text c="dimmed" ta="right">
-                      {formatSessionTime(session.utcStart, session.utcEnd, timeZone)}
-                    </Text>
-                  </Group>
-                  {(session.isDemo || session.tutorName) && (
-                    <Group gap="xs">
-                      {session.isDemo && (
-                        <Badge color="gold" variant="light">
-                          Demo
-                        </Badge>
-                      )}
-                      {session.tutorName && (
-                        <Badge color="navy" variant="light">
-                          With {session.tutorName}
-                        </Badge>
-                      )}
-                    </Group>
-                  )}
-                </Stack>
-              </Box>
+              <SessionRow
+                key={session.utcStart}
+                utcStart={session.utcStart}
+                utcEnd={session.utcEnd}
+                timeZone={timeZone}
+                isDemo={session.isDemo}
+                tutorName={session.tutorName}
+              />
             ))}
           </Stack>
         ) : (
           <Text>No upcoming sessions</Text>
         )}
+        <Anchor component={Link} to={`/students/${encodeURIComponent(student.studentName)}/${STUDENT_TAB_UPCOMING}`} size="sm">
+          View details
+        </Anchor>
       </Stack>
     </Card>
   );
