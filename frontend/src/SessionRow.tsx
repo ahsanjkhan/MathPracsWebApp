@@ -18,31 +18,27 @@ export default function SessionRow({ utcStart, utcEnd, timeZone, isDemo, isNoSho
     <Box>
       <Divider />
       <Stack gap={4} py="xs">
-        <Group justify="space-between" wrap="nowrap">
-          <Text>{formatSessionDate(utcStart, timeZone)}</Text>
-          <Text c="dimmed" ta="right">
-            {formatSessionTime(utcStart, utcEnd, timeZone)}
-          </Text>
-        </Group>
+        <Text fw={600}>{formatSessionDate(utcStart, timeZone)}</Text>
+        <Text>{formatSessionTime(utcStart, utcEnd, timeZone)}</Text>
         {(isCompleted || isDemo || isNoShow || tutorName) && (
           <Group gap="xs">
             {isCompleted && (
-              <Badge color="green" variant="light" leftSection={<IconCircleCheck size={ICON_SIZE_SMALL} />}>
+              <Badge color="green" variant="light" size="sm" leftSection={<IconCircleCheck size={ICON_SIZE_SMALL} />}>
                 Completed
               </Badge>
             )}
             {isNoShow && (
-              <Badge color="red" variant="light">
+              <Badge color="red" variant="light" size="sm">
                 No-show
               </Badge>
             )}
             {isDemo && (
-              <Badge color="gold" variant="light">
+              <Badge color="gold" variant="light" size="sm">
                 Demo
               </Badge>
             )}
             {tutorName && (
-              <Badge color="navy" variant="light">
+              <Badge color="navy" variant="light" size="sm">
                 With {tutorName}
               </Badge>
             )}
