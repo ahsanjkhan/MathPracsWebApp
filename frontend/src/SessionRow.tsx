@@ -1,4 +1,4 @@
-import { Badge, Box, Divider, Group, Stack, Text } from '@mantine/core';
+import { Badge, Box, Divider, Group, Stack, Text, ThemeIcon } from '@mantine/core';
 import { IconCircleCheck } from '@tabler/icons-react';
 import { formatSessionDate, formatSessionTime } from './format';
 
@@ -19,7 +19,11 @@ export default function SessionRow({ utcStart, utcEnd, timeZone, isDemo, isNoSho
       <Stack gap={4} py="xs">
         <Group justify="space-between" wrap="nowrap">
           <Group gap={6} wrap="nowrap">
-            {isCompleted && <IconCircleCheck size={18} color="var(--mantine-color-green-7)" aria-label="Completed" />}
+            {isCompleted && (
+              <ThemeIcon color="green" variant="transparent" size="sm">
+                <IconCircleCheck size={18} aria-label="Completed" />
+              </ThemeIcon>
+            )}
             <Text>{formatSessionDate(utcStart, timeZone)}</Text>
           </Group>
           <Text c="dimmed" ta="right">
