@@ -49,16 +49,18 @@ export default function StudentSection({ student }: { student: StudentSummary })
             {student.upcomingSessions.map((session) => (
               <Box key={session.utcStart}>
                 <Divider />
-                <Group justify="space-between" py="xs">
-                  <Group gap="xs">
+                <Group justify="space-between" align="flex-start" wrap="nowrap" py="xs">
+                  <Stack gap={4} align="flex-start">
                     <Text>{formatSessionDate(session.utcStart, timeZone)}</Text>
                     {session.isDemo && (
                       <Badge color="gold" variant="light">
                         Demo
                       </Badge>
                     )}
-                  </Group>
-                  <Text c="dimmed">{formatSessionTime(session.utcStart, session.utcEnd, timeZone)}</Text>
+                  </Stack>
+                  <Text c="dimmed" ta="right">
+                    {formatSessionTime(session.utcStart, session.utcEnd, timeZone)}
+                  </Text>
                 </Group>
               </Box>
             ))}
