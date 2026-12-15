@@ -29,6 +29,7 @@ export const ROUTE_STUDENT = '/students/:studentName';
 export const ROUTE_STUDENT_TAB = '/students/:studentName/:tab';
 
 export const HTTP_STATUS_UNAUTHORIZED = 401;
+export const HTTP_STATUS_NOT_FOUND = 404;
 export const LOCALE = 'en-US';
 export const CURRENCY = 'USD';
 

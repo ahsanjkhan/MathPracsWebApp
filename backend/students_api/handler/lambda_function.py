@@ -337,7 +337,14 @@ def query_transactions(student_name: str) -> List[Dict]:
     query_arguments = {
         'TableName': os.environ.get(ENV_TRANSACTIONS_TABLE_NAME),
         'KeyConditionExpression': '#studentName = :studentName',
-        'ExpressionAttributeNames': {'#studentName': DYNAMODB_KEY_STUDENT_NAME},
+        'ProjectionExpression': '#transactionType, #amount, #timestamp',
+        'Select': 'SPECIFIC_ATTRIBUTES',
+        'ExpressionAttributeNames': {
+            '#studentName': DYNAMODB_KEY_STUDENT_NAME,
+            '#transactionType': DYNAMODB_KEY_TRANSACTION_TYPE,
+            '#amount': DYNAMODB_KEY_AMOUNT,
+            '#timestamp': DYNAMODB_KEY_TIMESTAMP,
+        },
         'ExpressionAttributeValues': {':studentName': {DYNAMODB_TYPE_STRING: student_name}},
     }
     return query_all_items(query_arguments)

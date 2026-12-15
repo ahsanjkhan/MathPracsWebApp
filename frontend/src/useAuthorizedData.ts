@@ -1,21 +1,24 @@
 import { useEffect, useState } from 'react';
 import { getJson } from './api';
 import { clearAuth, restoreAuth } from './auth';
-import { HTTP_STATUS_UNAUTHORIZED } from './constants';
+import { HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED } from './constants';
 
 export interface AuthorizedData<T> {
   data: T | null;
   loadFailed: boolean;
+  notFound: boolean;
 }
 
 export function useAuthorizedData<T>(apiUrl: string, path: string, onLoggedOut: () => void): AuthorizedData<T> {
   const [data, setData] = useState<T | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setData(null);
     setLoadFailed(false);
+    setNotFound(false);
 
     async function load() {
       const currentAuth = await restoreAuth(apiUrl);
@@ -30,6 +33,10 @@ export function useAuthorizedData<T>(apiUrl: string, path: string, onLoggedOut: 
       if (status === HTTP_STATUS_UNAUTHORIZED) {
         clearAuth();
         onLoggedOut();
+        return;
+      }
+      if (status === HTTP_STATUS_NOT_FOUND) {
+        setNotFound(true);
         return;
       }
       if (status !== 200) {
@@ -50,5 +57,5 @@ export function useAuthorizedData<T>(apiUrl: string, path: string, onLoggedOut: 
     };
   }, [apiUrl, path, onLoggedOut]);
 
-  return { data, loadFailed };
+  return { data, loadFailed, notFound };
 }

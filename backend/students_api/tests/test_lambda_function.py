@@ -360,3 +360,21 @@ def test_payments_fall_back_to_the_billing_timezone_when_the_student_has_none(la
 
     assert status == 200
     assert body == {'timezone': 'America/Chicago', 'balance': 50, 'entries': []}
+
+
+def test_payments_never_read_or_return_who_collected_a_payment(lambda_function):
+    queried_items = []
+    original_query_all_items = lambda_function.query_all_items
+
+    def recording_query_all_items(query_arguments):
+        items = original_query_all_items(query_arguments)
+        queried_items.extend(items)
+        return items
+
+    lambda_function.query_all_items = recording_query_all_items
+    status, body = call(lambda_function, payments_event('Isaac SAT'))
+
+    assert status == 200
+    assert queried_items
+    assert all('actionBy' not in item for item in queried_items)
+    assert 'actionBy' not in json.dumps(body)
