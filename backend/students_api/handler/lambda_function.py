@@ -1,6 +1,5 @@
 import json
 import os
-import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Union
@@ -10,13 +9,14 @@ import boto3
 from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConfig
 from aws_lambda_powertools.event_handler.exceptions import BadRequestError, NotFoundError, UnauthorizedError
 from aws_lambda_typing import context as lambda_context
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.types import TypeDeserializer
 
 from .constants import *
 
 METRICS_NAMESPACE = "MathPracs/WebApp"
 cloudwatch_client = boto3.client('cloudwatch')
-thread_local = threading.local()
+dynamodb_client = boto3.client(AWS_SERVICE_DYNAMODB)
+dynamodb_deserializer = TypeDeserializer()
 student_reads_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_STUDENT_READS)
 
 app = APIGatewayRestResolver(cors=CORSConfig(allow_origin=os.environ.get(ENV_ALLOWED_ORIGIN, ''), allow_headers=['Authorization']))
@@ -103,7 +103,6 @@ def get_upcoming_sessions(student_name: str, student_timezone: Optional[str], st
         print(f"Student not found in StudentsV2: {student_name}")
         return []
 
-    sessions_table = get_dynamodb().Table(os.environ.get(ENV_SESSIONS_TABLE_NAME))
     index_name = os.environ.get(ENV_SESSIONS_SUMMARY_UTC_START_INDEX_NAME)
     now_utc = datetime.now(timezone.utc).isoformat(timespec='seconds')
     demo_summary = DEMO_SESSION_SUMMARY_FORMAT.format(student_name=student_name)
@@ -111,7 +110,7 @@ def get_upcoming_sessions(student_name: str, student_timezone: Optional[str], st
     try:
         sessions = []
         for summary in (SESSION_SUMMARY_FORMAT.format(student_name=student_name), demo_summary):
-            sessions.extend(query_upcoming_sessions(sessions_table, index_name, summary, now_utc, limit))
+            sessions.extend(query_upcoming_sessions(index_name, summary, now_utc, limit))
     except Exception as e:
         print(f"Failed to query sessions index: {e}")
         emit_metric("SessionsDDB", "QueryException")
@@ -128,10 +127,8 @@ def get_upcoming_sessions(student_name: str, student_timezone: Optional[str], st
     } for session in sessions]
 
 
-def get_dynamodb():
-    if not hasattr(thread_local, 'dynamodb'):
-        thread_local.dynamodb = boto3.session.Session().resource(AWS_SERVICE_DYNAMODB)
-    return thread_local.dynamodb
+def deserialize_item(item: Dict) -> Dict:
+    return {key: dynamodb_deserializer.deserialize(value) for key, value in item.items()}
 
 
 def get_username() -> str:
@@ -144,9 +141,8 @@ def get_username() -> str:
 
 
 def get_linked_students(username: str) -> List[Dict]:
-    students_metadata_table = get_dynamodb().Table(os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME))
     try:
-        students_metadata = scan_all_items_from_db(students_metadata_table)
+        students_metadata = scan_all_items_from_db(os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME))
     except Exception as e:
         print(f"Failed to scan students metadata table: {e}")
         emit_metric("StudentInfoDDB", "MetadataScanException")
@@ -156,7 +152,11 @@ def get_linked_students(username: str) -> List[Dict]:
 
 def get_student(student_name: str) -> Optional[Dict]:
     try:
-        return get_dynamodb().Table(os.environ.get(ENV_STUDENTS_TABLE_NAME)).get_item(Key={DYNAMODB_KEY_STUDENT_NAME: student_name}).get('Item')
+        item = dynamodb_client.get_item(
+            TableName=os.environ.get(ENV_STUDENTS_TABLE_NAME),
+            Key={DYNAMODB_KEY_STUDENT_NAME: {DYNAMODB_TYPE_STRING: student_name}}
+        ).get('Item')
+        return deserialize_item(item) if item else None
     except Exception as e:
         print(f"Failed to read student from StudentsV2: {e}")
         emit_metric("StudentInfoDDB", "GetStudentException")
@@ -171,36 +171,39 @@ def parse_limit(raw_limit: Optional[str]) -> Optional[int]:
     return int(raw_limit)
 
 
-def query_upcoming_sessions(sessions_table, index_name: str, summary: str, now_utc: str, limit: Optional[int]) -> List[Dict]:
+def query_upcoming_sessions(index_name: str, summary: str, now_utc: str, limit: Optional[int]) -> List[Dict]:
     query_arguments = {
+        'TableName': os.environ.get(ENV_SESSIONS_TABLE_NAME),
         'IndexName': index_name,
-        'KeyConditionExpression': Key(DYNAMODB_KEY_SUMMARY).eq(summary) & Key(DYNAMODB_KEY_UTC_START).gte(now_utc),
+        'KeyConditionExpression': '#summary = :summary AND #utcStart >= :now',
+        'ExpressionAttributeNames': {'#summary': DYNAMODB_KEY_SUMMARY, '#utcStart': DYNAMODB_KEY_UTC_START},
+        'ExpressionAttributeValues': {':summary': {DYNAMODB_TYPE_STRING: summary}, ':now': {DYNAMODB_TYPE_STRING: now_utc}},
         'ScanIndexForward': True,
     }
     if limit:
         query_arguments['Limit'] = limit
 
     sessions = []
-    response = sessions_table.query(**query_arguments)
+    response = dynamodb_client.query(**query_arguments)
     sessions.extend(response.get('Items', []))
 
     while 'LastEvaluatedKey' in response and not (limit and len(sessions) >= limit):
-        response = sessions_table.query(ExclusiveStartKey=response['LastEvaluatedKey'], **query_arguments)
+        response = dynamodb_client.query(ExclusiveStartKey=response['LastEvaluatedKey'], **query_arguments)
         sessions.extend(response.get('Items', []))
 
-    return sessions
+    return [deserialize_item(session) for session in sessions]
 
 
-def scan_all_items_from_db(table) -> List[Dict]:
+def scan_all_items_from_db(table_name: str) -> List[Dict]:
     db_items = []
-    response = table.scan()
+    response = dynamodb_client.scan(TableName=table_name)
     db_items.extend(response.get('Items', []))
 
     while 'LastEvaluatedKey' in response:
-        response = table.scan(ExclusiveStartKey=response['LastEvaluatedKey'])
+        response = dynamodb_client.scan(TableName=table_name, ExclusiveStartKey=response['LastEvaluatedKey'])
         db_items.extend(response.get('Items', []))
 
-    return db_items
+    return [deserialize_item(item) for item in db_items]
 
 
 def build_response(status_code: int, message: str) -> Dict[str, Union[str, int, Dict[str, str]]]:
@@ -216,16 +219,12 @@ def build_response(status_code: int, message: str) -> Dict[str, Union[str, int, 
 
 def warm_up() -> None:
     try:
-        get_dynamodb().Table(os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME)).scan(Limit=1)
-        student_reads_executor.submit(warm_up_student_reads).result()
+        dynamodb_client.scan(TableName=os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME), Limit=1)
+        dynamodb_client.get_item(
+            TableName=os.environ.get(ENV_STUDENTS_TABLE_NAME),
+            Key={DYNAMODB_KEY_STUDENT_NAME: {DYNAMODB_TYPE_STRING: WARMUP_STUDENT_NAME}}
+        )
+        query_upcoming_sessions(os.environ.get(ENV_SESSIONS_SUMMARY_UTC_START_INDEX_NAME), WARMUP_STUDENT_NAME, WARMUP_STUDENT_NAME, 1)
+        student_reads_executor.submit(deserialize_item, {}).result()
     except Exception as e:
         print(f"Warm-up failed: {e}")
-
-
-def warm_up_student_reads() -> None:
-    get_dynamodb().Table(os.environ.get(ENV_STUDENTS_TABLE_NAME)).get_item(Key={DYNAMODB_KEY_STUDENT_NAME: WARMUP_STUDENT_NAME})
-    get_dynamodb().Table(os.environ.get(ENV_SESSIONS_TABLE_NAME)).query(
-        IndexName=os.environ.get(ENV_SESSIONS_SUMMARY_UTC_START_INDEX_NAME),
-        KeyConditionExpression=Key(DYNAMODB_KEY_SUMMARY).eq(WARMUP_STUDENT_NAME),
-        Limit=1
-    )
