@@ -83,7 +83,6 @@ def build_student_summary(student_metadata: Dict) -> Optional[Dict[str, Union[st
     student = get_student(student_name)
     if not student:
         print(f"Student not found in StudentsV2: {student_name}")
-        emit_metric("StudentInfoDDB", "StudentNotFound")
         return None
 
     student_timezone = student_metadata.get(DYNAMODB_KEY_STUDENT_TIMEZONE)
@@ -98,12 +97,10 @@ def build_student_summary(student_metadata: Dict) -> Optional[Dict[str, Union[st
 def get_upcoming_sessions(student_name: str, student_timezone: Optional[str], student: Optional[Dict], limit: Optional[int]) -> List[Dict[str, Union[str, bool]]]:
     if not student_timezone:
         print(f"Unknown timezone for student {student_name}")
-        emit_metric("StudentInfoDDB", "UnknownTimezone")
         return []
 
     if not student:
         print(f"Student not found in StudentsV2: {student_name}")
-        emit_metric("StudentInfoDDB", "StudentNotFound")
         return []
 
     sessions_table = get_dynamodb().Table(os.environ.get(ENV_SESSIONS_TABLE_NAME))
