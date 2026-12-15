@@ -8,7 +8,7 @@ You can learn more about MathPracs at https://mathpracs.com
 
 ### How Does It Work
 
-The `frontend/` folder is a React app built with Vite and Mantine, themed to match https://mathpracs.com. It has the login page (phone number and a Cloudflare Turnstile bot check, then the texted code) and, once logged in, a page showing the logged-in phone number with a Log out button.
+The `frontend/` folder is a React app built with Vite and Mantine, themed to match https://mathpracs.com. It has the login page (phone number and a Cloudflare Turnstile bot check, then the texted code) and, once logged in, a home page with one section per student linked to the phone number: the student's next 3 sessions (in the student's timezone, with a Demo badge for demo sessions) and a small balance line, plus a Log out button. It uses React Router (`/` for the home page, `/login` for the login page) and calls `GET /students` with the login ID token.
 
 The CodePipeline defined in MathPracsWebAppCDK builds the frontend and deploys it to an AWS S3 Bucket served by AWS CloudFront, along with a `config.json` containing that stage's API URL and Cloudflare Turnstile site key.
 
@@ -42,12 +42,19 @@ npm run dev
 
 ### Running The Unit Tests (Required Before Every Pull Request)
 
-Run the unit tests locally and make sure they pass before raising a Pull Request. The CodePipeline in MathPracsWebAppCDK also runs them before deploying, and stops without deploying to Beta or Prod if any fail. The tests use pytest, with moto standing in for DynamoDB and CloudWatch, so they never touch AWS. Each Lambda with tests has a `tests/` folder and runs on its own (currently `students_api`):
+Run the unit tests locally and make sure they pass before raising a Pull Request. The CodePipeline in MathPracsWebAppCDK also runs them before deploying, and stops without deploying to Beta or Prod if any fail. The backend tests use pytest, with moto standing in for DynamoDB and CloudWatch, so they never touch AWS. Each Lambda with tests has a `tests/` folder and runs on its own (currently `students_api`):
 ```bash
 cd backend/students_api
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r ../requirements-test.txt
 python -m pytest
+```
+
+The frontend has its own unit tests, using Vitest and React Testing Library (in `frontend/src/*.test.tsx`):
+```bash
+cd frontend
+npm install
+npm test
 ```
 
 ### What Are The Components

@@ -9,5 +9,13 @@ export const API_PATH_LOGIN_CODE = 'login/code';
 export const API_PATH_LOGIN_VERIFY = 'login/verify';
 export const API_PATH_LOGIN_REFRESH = 'login/refresh';
 export const API_PATH_LOGOUT = 'logout';
+export const API_PATH_STUDENTS = 'students';
+
+export const ROUTE_HOME = '/';
+export const ROUTE_LOGIN = '/login';
+
+export const HTTP_STATUS_UNAUTHORIZED = 401;
+export const LOCALE = 'en-US';
+export const CURRENCY = 'USD';
 
 export const MESSAGE_UNKNOWN_ERROR = 'Something went wrong. Please try again later.';

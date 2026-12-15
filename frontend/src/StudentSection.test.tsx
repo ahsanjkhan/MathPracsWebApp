@@ -1,0 +1,51 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import StudentSection, { StudentSummary } from './StudentSection';
+import { renderWithMantine } from './test/render';
+
+const student: StudentSummary = {
+  studentName: 'Isaac SAT',
+  balance: 120,
+  timezone: 'America/Chicago',
+  upcomingSessions: [
+    { utcStart: '2026-12-16T00:00:00+00:00', utcEnd: '2026-12-16T01:00:00+00:00', isDemo: false },
+    { utcStart: '2026-12-17T00:00:00+00:00', utcEnd: '2026-12-17T01:00:00+00:00', isDemo: true },
+  ],
+};
+
+describe('StudentSection', () => {
+  it('shows the student, the amount owed and each session in the student timezone', () => {
+    renderWithMantine(<StudentSection student={student} />);
+
+    expect(screen.getByText('Isaac SAT')).toBeInTheDocument();
+    expect(screen.getByText('Balance: $120.00 owed')).toBeInTheDocument();
+    expect(screen.getByText('Tue, Dec 15')).toBeInTheDocument();
+    expect(screen.getByText('Wed, Dec 16')).toBeInTheDocument();
+    expect(screen.getAllByText('6:00 PM – 7:00 PM CST')).toHaveLength(2);
+  });
+
+  it('shows the Demo badge only on demo sessions', () => {
+    renderWithMantine(<StudentSection student={student} />);
+
+    expect(screen.getAllByText('Demo')).toHaveLength(1);
+  });
+
+  it('shows a zero balance without the word owed', () => {
+    renderWithMantine(<StudentSection student={{ ...student, balance: 0 }} />);
+
+    expect(screen.getByText('Balance: $0.00')).toBeInTheDocument();
+  });
+
+  it('says there are no upcoming sessions when there are none', () => {
+    renderWithMantine(<StudentSection student={{ ...student, upcomingSessions: [] }} />);
+
+    expect(screen.getByText('No upcoming sessions')).toBeInTheDocument();
+  });
+
+  it('says there are no upcoming sessions when the student has no timezone', () => {
+    renderWithMantine(<StudentSection student={{ ...student, timezone: null }} />);
+
+    expect(screen.getByText('No upcoming sessions')).toBeInTheDocument();
+    expect(screen.queryByText('Tue, Dec 15')).not.toBeInTheDocument();
+  });
+});
