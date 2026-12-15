@@ -34,3 +34,6 @@ export const LOCALE = 'en-US';
 export const CURRENCY = 'USD';
 
 export const MESSAGE_UNKNOWN_ERROR = 'Something went wrong. Please try again later.';
+
+export const ICON_SIZE_SMALL = 14;
+export const ICON_SIZE = 18;

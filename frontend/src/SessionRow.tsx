@@ -1,5 +1,6 @@
 import { Badge, Box, Divider, Group, Stack, Text, ThemeIcon } from '@mantine/core';
 import { IconCircleCheck } from '@tabler/icons-react';
+import { ICON_SIZE } from './constants';
 import { formatSessionDate, formatSessionTime } from './format';
 
 export interface SessionRowProps {
@@ -21,7 +22,7 @@ export default function SessionRow({ utcStart, utcEnd, timeZone, isDemo, isNoSho
           <Group gap={6} wrap="nowrap">
             {isCompleted && (
               <ThemeIcon color="green" variant="transparent" size="sm">
-                <IconCircleCheck size={18} aria-label="Completed" />
+                <IconCircleCheck size={ICON_SIZE} aria-label="Completed" />
               </ThemeIcon>
             )}
             <Text>{formatSessionDate(utcStart, timeZone)}</Text>

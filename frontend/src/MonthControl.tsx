@@ -1,5 +1,6 @@
 import { ActionIcon, Group, Select } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
+import { ICON_SIZE } from './constants';
 import { formatMonthKey } from './format';
 
 export default function MonthControl({ months, value, onChange }: { months: string[]; value: string; onChange: (month: string) => void }) {
@@ -10,7 +11,7 @@ export default function MonthControl({ months, value, onChange }: { months: stri
   return (
     <Group gap="xs" wrap="nowrap">
       <ActionIcon variant="default" size="lg" aria-label="Previous month" disabled={!olderMonth} onClick={() => olderMonth && onChange(olderMonth)}>
-        <IconChevronLeft size={18} />
+        <IconChevronLeft size={ICON_SIZE} />
       </ActionIcon>
       <Select
         flex={1}
@@ -22,7 +23,7 @@ export default function MonthControl({ months, value, onChange }: { months: stri
         withCheckIcon={false}
       />
       <ActionIcon variant="default" size="lg" aria-label="Next month" disabled={!newerMonth} onClick={() => newerMonth && onChange(newerMonth)}>
-        <IconChevronRight size={18} />
+        <IconChevronRight size={ICON_SIZE} />
       </ActionIcon>
     </Group>
   );

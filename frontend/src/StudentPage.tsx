@@ -6,6 +6,7 @@ import {
   API_PATH_SESSION_HISTORY,
   API_PATH_STUDENTS,
   API_PATH_UPCOMING_SESSIONS,
+  ICON_SIZE_SMALL,
   MESSAGE_UNKNOWN_ERROR,
   ROUTE_HOME,
   STUDENT_TAB_HISTORY,
@@ -49,7 +50,7 @@ export default function StudentPage({ apiUrl, onLoggedOut }: { apiUrl: string; o
 
   const homeLink = (
     <Anchor component={Link} to={ROUTE_HOME} size="sm">
-      <IconArrowLeft size={14} /> Home
+      <IconArrowLeft size={ICON_SIZE_SMALL} /> Home
     </Anchor>
   );
 
