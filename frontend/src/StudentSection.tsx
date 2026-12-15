@@ -50,28 +50,28 @@ export default function StudentSection({ student }: { student: StudentSummary })
             {student.upcomingSessions.map((session) => (
               <Box key={session.utcStart}>
                 <Divider />
-                <Group justify="space-between" align="flex-start" wrap="nowrap" py="xs">
-                  <Stack gap={4} align="flex-start">
+                <Stack gap={4} py="xs">
+                  <Group justify="space-between" wrap="nowrap">
                     <Text>{formatSessionDate(session.utcStart, timeZone)}</Text>
-                    {(session.isDemo || session.tutorName) && (
-                      <Group gap="xs">
-                        {session.isDemo && (
-                          <Badge color="gold" variant="light">
-                            Demo
-                          </Badge>
-                        )}
-                        {session.tutorName && (
-                          <Badge color="navy" variant="light">
-                            With {session.tutorName}
-                          </Badge>
-                        )}
-                      </Group>
-                    )}
-                  </Stack>
-                  <Text c="dimmed" ta="right">
-                    {formatSessionTime(session.utcStart, session.utcEnd, timeZone)}
-                  </Text>
-                </Group>
+                    <Text c="dimmed" ta="right">
+                      {formatSessionTime(session.utcStart, session.utcEnd, timeZone)}
+                    </Text>
+                  </Group>
+                  {(session.isDemo || session.tutorName) && (
+                    <Group gap="xs">
+                      {session.isDemo && (
+                        <Badge color="gold" variant="light">
+                          Demo
+                        </Badge>
+                      )}
+                      {session.tutorName && (
+                        <Badge color="navy" variant="light">
+                          With {session.tutorName}
+                        </Badge>
+                      )}
+                    </Group>
+                  )}
+                </Stack>
               </Box>
             ))}
           </Stack>
