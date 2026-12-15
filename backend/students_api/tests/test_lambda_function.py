@@ -1,0 +1,234 @@
+import importlib
+import json
+import os
+from datetime import datetime, timedelta, timezone
+
+import boto3
+import pytest
+from moto import mock_aws
+
+PHONE_NUMBER = '18324174712'
+OTHER_PHONE_NUMBER = '15555550100'
+ALLOWED_ORIGIN = 'https://example.cloudfront.net'
+INDEX_NAME = 'summary-utcStart-index'
+
+
+def iso_utc(delta: timedelta) -> str:
+    return (datetime.now(timezone.utc) + delta).isoformat(timespec='seconds')
+
+
+def put_session(sessions_table, session_id: str, summary: str, start_delta: timedelta, has_end: bool = True) -> None:
+    item = {'tutorId': 'tutor-1', 'sessionId': session_id, 'summary': summary, 'utcStart': iso_utc(start_delta)}
+    if has_end:
+        item['utcEnd'] = iso_utc(start_delta + timedelta(hours=1))
+    sessions_table.put_item(Item=item)
+
+
+@pytest.fixture
+def lambda_function(monkeypatch):
+    monkeypatch.setenv('AWS_DEFAULT_REGION', 'us-east-1')
+    monkeypatch.setenv('AWS_ACCESS_KEY_ID', 'testing')
+    monkeypatch.setenv('AWS_SECRET_ACCESS_KEY', 'testing')
+    monkeypatch.setenv('STUDENTS_METADATA_TABLE_NAME', 'StudentsMetadataV2')
+    monkeypatch.setenv('STUDENTS_TABLE_NAME', 'StudentsV2')
+    monkeypatch.setenv('SESSIONS_TABLE_NAME', 'Sessions')
+    monkeypatch.setenv('SESSIONS_SUMMARY_UTC_START_INDEX_NAME', INDEX_NAME)
+    monkeypatch.setenv('ALLOWED_ORIGIN', ALLOWED_ORIGIN)
+
+    with mock_aws():
+        dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
+        metadata_table = dynamodb.create_table(
+            TableName='StudentsMetadataV2',
+            KeySchema=[{'AttributeName': 'studentName', 'KeyType': 'HASH'}],
+            AttributeDefinitions=[{'AttributeName': 'studentName', 'AttributeType': 'S'}],
+            BillingMode='PAY_PER_REQUEST',
+        )
+        students_table = dynamodb.create_table(
+            TableName='StudentsV2',
+            KeySchema=[{'AttributeName': 'studentName', 'KeyType': 'HASH'}],
+            AttributeDefinitions=[{'AttributeName': 'studentName', 'AttributeType': 'S'}],
+            BillingMode='PAY_PER_REQUEST',
+        )
+        sessions_table = dynamodb.create_table(
+            TableName='Sessions',
+            KeySchema=[{'AttributeName': 'tutorId', 'KeyType': 'HASH'}, {'AttributeName': 'sessionId', 'KeyType': 'RANGE'}],
+            AttributeDefinitions=[
+                {'AttributeName': 'tutorId', 'AttributeType': 'S'},
+                {'AttributeName': 'sessionId', 'AttributeType': 'S'},
+                {'AttributeName': 'summary', 'AttributeType': 'S'},
+                {'AttributeName': 'utcStart', 'AttributeType': 'S'},
+            ],
+            GlobalSecondaryIndexes=[{
+                'IndexName': INDEX_NAME,
+                'KeySchema': [{'AttributeName': 'summary', 'KeyType': 'HASH'}, {'AttributeName': 'utcStart', 'KeyType': 'RANGE'}],
+                'Projection': {'ProjectionType': 'ALL'},
+            }],
+            BillingMode='PAY_PER_REQUEST',
+        )
+
+        metadata_table.put_item(Item={'studentName': 'Isaac SAT', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': False}}})
+        metadata_table.put_item(Item={'studentName': 'Maya', 'studentTimezone': 'America/New_York', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
+        metadata_table.put_item(Item={'studentName': 'No Timezone', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
+        metadata_table.put_item(Item={'studentName': 'Not In Students', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
+        metadata_table.put_item(Item={'studentName': 'Other Kid', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {OTHER_PHONE_NUMBER: {'sessionReminders': True}}})
+
+        students_table.put_item(Item={'studentName': 'Isaac SAT', 'balance': 120})
+        students_table.put_item(Item={'studentName': 'Maya', 'balance': 0})
+        students_table.put_item(Item={'studentName': 'No Timezone', 'balance': 50})
+        students_table.put_item(Item={'studentName': 'Other Kid', 'balance': 10})
+
+        put_session(sessions_table, 'past', 'Isaac SAT Tutoring', timedelta(days=-1))
+        put_session(sessions_table, 'day1', 'Isaac SAT Tutoring', timedelta(days=1))
+        put_session(sessions_table, 'day2-demo', 'Isaac SAT Tutoring Demo', timedelta(days=2))
+        put_session(sessions_table, 'day3', 'Isaac SAT Tutoring', timedelta(days=3))
+        put_session(sessions_table, 'day4', 'Isaac SAT Tutoring', timedelta(days=4))
+        put_session(sessions_table, 'no-show', 'Isaac SAT Tutoring (no-show)', timedelta(hours=36))
+        put_session(sessions_table, 'proposed', 'Isaac SAT Tutoring (Proposed)', timedelta(hours=60))
+        put_session(sessions_table, 'lowercase', 'Isaac SAT tutoring', timedelta(hours=12))
+        put_session(sessions_table, 'no-end', 'Isaac SAT Tutoring', timedelta(hours=6), has_end=False)
+        put_session(sessions_table, 'maya-day1', 'Maya Tutoring', timedelta(days=1))
+        put_session(sessions_table, 'no-timezone-day1', 'No Timezone Tutoring', timedelta(days=1))
+        put_session(sessions_table, 'other-day1', 'Other Kid Tutoring', timedelta(days=1))
+
+        module = importlib.import_module('handler.lambda_function')
+        yield importlib.reload(module)
+
+
+def api_event(path: str, resource: str, path_parameters=None, query=None, username=PHONE_NUMBER) -> dict:
+    return {
+        'resource': resource,
+        'path': path,
+        'httpMethod': 'GET',
+        'headers': {'Origin': ALLOWED_ORIGIN},
+        'multiValueHeaders': {'Origin': [ALLOWED_ORIGIN]},
+        'queryStringParameters': query,
+        'multiValueQueryStringParameters': {key: [value] for key, value in query.items()} if query else None,
+        'pathParameters': path_parameters,
+        'requestContext': {
+            'resourcePath': resource,
+            'httpMethod': 'GET',
+            'path': f'/prod{path}',
+            'stage': 'prod',
+            'requestId': 'test-request',
+            'identity': {'sourceIp': '203.0.113.1'},
+            'authorizer': {'claims': {'cognito:username': username}} if username else {},
+        },
+        'body': None,
+        'isBase64Encoded': False,
+    }
+
+
+def students_event(username=PHONE_NUMBER) -> dict:
+    return api_event('/students', '/students', username=username)
+
+
+def upcoming_sessions_event(student_path_name: str, query=None, username=PHONE_NUMBER) -> dict:
+    return api_event(
+        f'/students/{student_path_name}/sessions/upcoming',
+        '/students/{studentName}/sessions/upcoming',
+        path_parameters={'studentName': student_path_name},
+        query=query,
+        username=username,
+    )
+
+
+def call(lambda_function, event: dict) -> tuple:
+    response = lambda_function.lambda_handler(event, None)
+    return response['statusCode'], json.loads(response['body'])
+
+
+def test_list_students_returns_linked_students_with_next_three_sessions(lambda_function):
+    status, body = call(lambda_function, students_event())
+
+    assert status == 200
+    students = {student['studentName']: student for student in body['students']}
+    assert [student['studentName'] for student in body['students']] == ['Isaac SAT', 'Maya', 'No Timezone']
+
+    isaac = students['Isaac SAT']
+    assert isaac['balance'] == 120
+    assert isaac['timezone'] == 'America/Chicago'
+    assert [session['isDemo'] for session in isaac['upcomingSessions']] == [False, True, False]
+    starts = [session['utcStart'] for session in isaac['upcomingSessions']]
+    assert starts == sorted(starts)
+    assert all(start > datetime.now(timezone.utc).isoformat(timespec='seconds') for start in starts)
+
+    assert len(students['Maya']['upcomingSessions']) == 1
+
+
+def test_list_students_hides_sessions_the_reminders_would_skip(lambda_function):
+    status, body = call(lambda_function, students_event())
+
+    assert status == 200
+    students = {student['studentName']: student for student in body['students']}
+    assert students['No Timezone']['timezone'] is None
+    assert students['No Timezone']['upcomingSessions'] == []
+    assert 'Not In Students' not in students
+    assert 'Other Kid' not in students
+
+
+def test_list_students_for_an_unlinked_phone_returns_no_students(lambda_function):
+    status, body = call(lambda_function, students_event(username='19999999999'))
+
+    assert status == 200
+    assert body == {'students': []}
+
+
+def test_upcoming_sessions_returns_every_upcoming_session_without_a_limit(lambda_function):
+    status, body = call(lambda_function, upcoming_sessions_event('Isaac SAT'))
+
+    assert status == 200
+    assert body['timezone'] == 'America/Chicago'
+    assert [session['isDemo'] for session in body['sessions']] == [False, True, False, False]
+
+
+def test_upcoming_sessions_respects_the_limit(lambda_function):
+    status, body = call(lambda_function, upcoming_sessions_event('Isaac SAT', query={'limit': '2'}))
+
+    assert status == 200
+    assert len(body['sessions']) == 2
+
+
+def test_upcoming_sessions_accepts_a_url_encoded_student_name(lambda_function):
+    status, body = call(lambda_function, upcoming_sessions_event('Isaac%20SAT'))
+
+    assert status == 200
+    assert len(body['sessions']) == 4
+
+
+def test_upcoming_sessions_for_a_student_not_linked_to_the_phone_returns_404(lambda_function):
+    status, _ = call(lambda_function, upcoming_sessions_event('Other Kid'))
+
+    assert status == 404
+
+
+@pytest.mark.parametrize('limit', ['0', '51', 'abc', '-1'])
+def test_upcoming_sessions_rejects_an_invalid_limit(lambda_function, limit):
+    status, _ = call(lambda_function, upcoming_sessions_event('Isaac SAT', query={'limit': limit}))
+
+    assert status == 400
+
+
+def test_a_request_without_a_username_claim_returns_401(lambda_function):
+    status, _ = call(lambda_function, students_event(username=None))
+
+    assert status == 401
+
+
+def test_routed_responses_allow_the_frontend_origin(lambda_function):
+    response = lambda_function.lambda_handler(students_event(), None)
+
+    assert response['multiValueHeaders']['Access-Control-Allow-Origin'] == [ALLOWED_ORIGIN]
+
+
+def test_warmup_returns_without_routing(lambda_function):
+    assert lambda_function.lambda_handler({'warmup': True}, None) == {}
+
+
+def test_an_unexpected_error_returns_500_with_the_frontend_origin(lambda_function, monkeypatch):
+    monkeypatch.setenv('STUDENTS_METADATA_TABLE_NAME', 'MissingTable')
+
+    response = lambda_function.lambda_handler(students_event(), None)
+
+    assert response['statusCode'] == 500
+    assert response['headers']['Access-Control-Allow-Origin'] == ALLOWED_ORIGIN
+    assert json.loads(response['body']) == {'message': 'Something went wrong. Please try again later.'}
