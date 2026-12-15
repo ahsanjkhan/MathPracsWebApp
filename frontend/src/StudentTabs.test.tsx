@@ -1,0 +1,77 @@
+import { screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HistoryTab, PaymentsTab } from './StudentTabs';
+import { renderWithMantine } from './test/render';
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-15T18:00:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('HistoryTab', () => {
+  const history = {
+    timezone: 'America/Chicago',
+    sessions: [
+      { utcStart: '2026-12-11T00:00:00+00:00', utcEnd: '2026-12-11T01:00:00+00:00', kind: 'regular', tutorName: 'Ibrahim' },
+      { utcStart: '2026-12-09T00:00:00+00:00', utcEnd: '2026-12-09T01:00:00+00:00', kind: 'noShow', tutorName: 'Ibrahim' },
+      { utcStart: '2026-12-05T00:00:00+00:00', utcEnd: '2026-12-05T01:00:00+00:00', kind: 'demo', tutorName: null },
+      { utcStart: '2026-11-20T00:00:00+00:00', utcEnd: '2026-11-20T01:00:00+00:00', kind: 'regular', tutorName: 'Ibrahim' },
+    ],
+  };
+
+  it('opens on the current month and shows only that month', () => {
+    renderWithMantine(<HistoryTab data={history} loadFailed={false} />);
+
+    expect(screen.getByDisplayValue('December 2026')).toBeInTheDocument();
+    expect(screen.getByText('Thu, Dec 10')).toBeInTheDocument();
+    expect(screen.queryByText('Thu, Nov 19')).not.toBeInTheDocument();
+  });
+
+  it('marks completed sessions with a check, and shows No-show and Demo badges', () => {
+    renderWithMantine(<HistoryTab data={history} loadFailed={false} />);
+
+    expect(screen.getAllByLabelText('Completed')).toHaveLength(2);
+    expect(screen.getAllByText('No-show')).toHaveLength(1);
+    expect(screen.getAllByText('Demo')).toHaveLength(1);
+  });
+
+  it('says there are no past sessions when the student has no timezone', () => {
+    renderWithMantine(<HistoryTab data={{ timezone: null, sessions: [] }} loadFailed={false} />);
+
+    expect(screen.getByText('No past sessions')).toBeInTheDocument();
+  });
+});
+
+describe('PaymentsTab', () => {
+  const payments = {
+    timezone: 'America/Chicago',
+    balance: 120,
+    entries: [
+      { type: 'charge', amount: 90, weekStart: '2026-12-06', weekEnd: '2026-12-12' },
+      { type: 'payment', amount: 120, timestamp: '2026-12-09T15:30:00+00:00' },
+      { type: 'charge', amount: 120, weekStart: '2026-11-29', weekEnd: '2026-12-05' },
+      { type: 'charge', amount: 60, weekStart: '2026-11-22', weekEnd: '2026-11-28' },
+    ],
+  };
+
+  it('shows the balance and lists a week that crosses months under the month it ends', () => {
+    renderWithMantine(<PaymentsTab data={payments} loadFailed={false} />);
+
+    expect(screen.getByText('$120.00 owed')).toBeInTheDocument();
+    expect(screen.getByText('Dec 6 – Dec 12')).toBeInTheDocument();
+    expect(screen.getByText('Nov 29 – Dec 5')).toBeInTheDocument();
+    expect(screen.queryByText('Nov 22 – Nov 28')).not.toBeInTheDocument();
+  });
+
+  it('shows payments as negative amounts with their date', () => {
+    renderWithMantine(<PaymentsTab data={payments} loadFailed={false} />);
+
+    expect(screen.getByText('Payment received')).toBeInTheDocument();
+    expect(screen.getByText('Wed, Dec 9')).toBeInTheDocument();
+    expect(screen.getByText('−$120.00')).toBeInTheDocument();
+  });
+});
