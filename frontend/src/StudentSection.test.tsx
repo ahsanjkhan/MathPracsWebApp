@@ -54,4 +54,14 @@ describe('StudentSection', () => {
 
     expect(screen.getAllByText('With Ibrahim')).toHaveLength(1);
   });
+
+  it('shows the full tutor name in the badge', () => {
+    renderWithMantine(
+      <StudentSection
+        student={{ ...student, upcomingSessions: [{ ...student.upcomingSessions[0], tutorName: 'Shabbar' }] }}
+      />,
+    );
+
+    expect(screen.getByText('With Shabbar')).toBeInTheDocument();
+  });
 });
