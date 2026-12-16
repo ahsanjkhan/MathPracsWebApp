@@ -6,7 +6,7 @@ from typing import Dict, List, Optional, Union
 from urllib.parse import unquote
 
 import boto3
-from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConfig
+from aws_lambda_powertools.event_handler import APIGatewayRestResolver
 from aws_lambda_powertools.event_handler.exceptions import BadRequestError, NotFoundError, UnauthorizedError
 from aws_lambda_typing import context as lambda_context
 from boto3.dynamodb.types import TypeDeserializer
@@ -19,7 +19,7 @@ dynamodb_client = boto3.client(AWS_SERVICE_DYNAMODB)
 dynamodb_deserializer = TypeDeserializer()
 student_reads_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_STUDENT_READS)
 
-app = APIGatewayRestResolver(cors=CORSConfig(allow_origin=os.environ.get(ENV_ALLOWED_ORIGIN, ''), allow_headers=['Authorization']))
+app = APIGatewayRestResolver()
 
 
 def emit_metric(metric_name: str, reason: str) -> None:
@@ -53,12 +53,13 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
 
 @app.get(ROUTE_STUDENTS)
 def list_students() -> Dict[str, List[Dict[str, Union[str, float, None, List[Dict[str, Union[str, bool]]]]]]]:
-    linked_students = get_linked_students(get_username())
+    username = get_username()
+    linked_students = get_linked_students(username)
 
     students = [student for student in student_reads_executor.map(build_student_summary, linked_students) if student]
     attach_tutor_names([session for student in students for session in student[RESPONSE_KEY_UPCOMING_SESSIONS]])
     print(f"Listed {len(students)} student(s)")
-    return {RESPONSE_KEY_STUDENTS: sorted(students, key=student_sort_key)}
+    return {RESPONSE_KEY_PHONE_NUMBER: f'+{username}', RESPONSE_KEY_STUDENTS: sorted(students, key=student_sort_key)}
 
 
 @app.get(ROUTE_UPCOMING_SESSIONS)
@@ -377,10 +378,7 @@ def scan_all_items_from_db(table_name: str) -> List[Dict]:
 def build_response(status_code: int, message: str) -> Dict[str, Union[str, int, Dict[str, str]]]:
     return {
         'statusCode': status_code,
-        'headers': {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': os.environ.get(ENV_ALLOWED_ORIGIN)
-        },
+        'headers': {'Content-Type': 'application/json'},
         'body': json.dumps({RESPONSE_KEY_MESSAGE: message})
     }
 

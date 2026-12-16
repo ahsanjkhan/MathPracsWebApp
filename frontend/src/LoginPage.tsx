@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { Alert, Button, Card, Center, Group, PinInput, Stack, Text, Title } from '@mantine/core';
 import { Turnstile, TurnstileInstance } from '@marsidev/react-turnstile';
 import { postJson } from './api';
-import { AuthState, expiresAtFromNow, saveAuth } from './auth';
 import { API_PATH_LOGIN_CODE, API_PATH_LOGIN_VERIFY, DEFAULT_COUNTRY, LOGIN_CODE_LENGTH, MESSAGE_UNKNOWN_ERROR, TURNSTILE_APPEARANCE } from './constants';
 import PhoneNumberInput, { PhoneNumberValue, toE164 } from './PhoneNumberInput';
 
@@ -11,7 +10,7 @@ interface Notice {
   text: string;
 }
 
-export default function LoginPage({ apiUrl, turnstileSiteKey, onLoggedIn }: { apiUrl: string; turnstileSiteKey: string; onLoggedIn: (auth: AuthState) => void }) {
+export default function LoginPage({ turnstileSiteKey, onLoggedIn }: { turnstileSiteKey: string; onLoggedIn: () => void }) {
   const [phone, setPhone] = useState<PhoneNumberValue>({ country: DEFAULT_COUNTRY, nationalNumber: '' });
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
@@ -36,7 +35,7 @@ export default function LoginPage({ apiUrl, turnstileSiteKey, onLoggedIn }: { ap
     }
     setSendingCode(true);
     try {
-      const { status, data } = await postJson(apiUrl, API_PATH_LOGIN_CODE, { phoneNumber, turnstileToken });
+      const { status, data } = await postJson(API_PATH_LOGIN_CODE, { phoneNumber, turnstileToken });
       if (status === 200) {
         setCodeSent(true);
         setCode('');
@@ -59,17 +58,9 @@ export default function LoginPage({ apiUrl, turnstileSiteKey, onLoggedIn }: { ap
     }
     setLoggingIn(true);
     try {
-      const { status, data } = await postJson(apiUrl, API_PATH_LOGIN_VERIFY, { phoneNumber, code });
+      const { status, data } = await postJson(API_PATH_LOGIN_VERIFY, { phoneNumber, code });
       if (status === 200) {
-        const auth: AuthState = {
-          phoneNumber,
-          idToken: data.idToken,
-          accessToken: data.accessToken,
-          refreshToken: data.refreshToken,
-          expiresAt: expiresAtFromNow(data.expiresIn),
-        };
-        saveAuth(auth);
-        onLoggedIn(auth);
+        onLoggedIn();
       } else {
         setNotice({ type: 'error', text: data.message ?? MESSAGE_UNKNOWN_ERROR });
       }

@@ -7,9 +7,9 @@ import boto3
 import pytest
 from moto import mock_aws
 
-PHONE_NUMBER = '18324174712'
+PHONE_NUMBER = '15555550123'
 OTHER_PHONE_NUMBER = '15555550100'
-ALLOWED_ORIGIN = 'https://example.cloudfront.net'
+FRONTEND_ORIGIN = 'https://app.mathpracs.com'
 INDEX_NAME = 'summary-utcStart-index'
 
 
@@ -35,7 +35,6 @@ def lambda_function(monkeypatch):
     monkeypatch.setenv('TUTORS_TABLE_NAME', 'TutorsV2')
     monkeypatch.setenv('TRANSACTIONS_TABLE_NAME', 'Transactions')
     monkeypatch.setenv('SESSIONS_SUMMARY_UTC_START_INDEX_NAME', INDEX_NAME)
-    monkeypatch.setenv('ALLOWED_ORIGIN', ALLOWED_ORIGIN)
 
     with mock_aws():
         dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
@@ -129,8 +128,8 @@ def api_event(path: str, resource: str, path_parameters=None, query=None, userna
         'resource': resource,
         'path': path,
         'httpMethod': 'GET',
-        'headers': {'Origin': ALLOWED_ORIGIN},
-        'multiValueHeaders': {'Origin': [ALLOWED_ORIGIN]},
+        'headers': {'Origin': FRONTEND_ORIGIN},
+        'multiValueHeaders': {'Origin': [FRONTEND_ORIGIN]},
         'queryStringParameters': query,
         'multiValueQueryStringParameters': {key: [value] for key, value in query.items()} if query else None,
         'pathParameters': path_parameters,
@@ -171,6 +170,7 @@ def test_list_students_returns_linked_students_with_next_three_sessions(lambda_f
     status, body = call(lambda_function, students_event())
 
     assert status == 200
+    assert body['phoneNumber'] == f'+{PHONE_NUMBER}'
     students = {student['studentName']: student for student in body['students']}
     assert [student['studentName'] for student in body['students']] == ['Maya', 'Isaac SAT', 'No Timezone']
 
@@ -200,7 +200,7 @@ def test_list_students_for_an_unlinked_phone_returns_no_students(lambda_function
     status, body = call(lambda_function, students_event(username='19999999999'))
 
     assert status == 200
-    assert body == {'students': []}
+    assert body == {'phoneNumber': '+19999999999', 'students': []}
 
 
 def test_upcoming_sessions_returns_every_upcoming_session_without_a_limit(lambda_function):
@@ -244,23 +244,24 @@ def test_a_request_without_a_username_claim_returns_401(lambda_function):
     assert status == 401
 
 
-def test_routed_responses_allow_the_frontend_origin(lambda_function):
+def test_routed_responses_have_no_cors_headers_since_the_api_is_served_from_the_same_site(lambda_function):
     response = lambda_function.lambda_handler(students_event(), None)
 
-    assert response['multiValueHeaders']['Access-Control-Allow-Origin'] == [ALLOWED_ORIGIN]
+    headers = {**(response.get('headers') or {}), **(response.get('multiValueHeaders') or {})}
+    assert not any(name.lower().startswith('access-control-') for name in headers)
 
 
 def test_warmup_returns_without_routing(lambda_function):
     assert lambda_function.lambda_handler({'warmup': True}, None) == {}
 
 
-def test_an_unexpected_error_returns_500_with_the_frontend_origin(lambda_function, monkeypatch):
+def test_an_unexpected_error_returns_500(lambda_function, monkeypatch):
     monkeypatch.setenv('STUDENTS_METADATA_TABLE_NAME', 'MissingTable')
 
     response = lambda_function.lambda_handler(students_event(), None)
 
     assert response['statusCode'] == 500
-    assert response['headers']['Access-Control-Allow-Origin'] == ALLOWED_ORIGIN
+    assert response['headers'] == {'Content-Type': 'application/json'}
     assert json.loads(response['body']) == {'message': 'Something went wrong. Please try again later.'}
 
 

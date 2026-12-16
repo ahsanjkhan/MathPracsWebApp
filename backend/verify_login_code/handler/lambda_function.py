@@ -123,12 +123,10 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
             emit_metric("LoginAttemptsDDB", "ResetLoginAttemptsException")
 
         print("Login code approved")
-        return build_response(HTTP_STATUS_OK, {
-            RESPONSE_KEY_ID_TOKEN: authentication_result[COGNITO_RESPONSE_KEY_ID_TOKEN],
-            RESPONSE_KEY_ACCESS_TOKEN: authentication_result[COGNITO_RESPONSE_KEY_ACCESS_TOKEN],
-            RESPONSE_KEY_REFRESH_TOKEN: authentication_result[COGNITO_RESPONSE_KEY_REFRESH_TOKEN],
-            RESPONSE_KEY_EXPIRES_IN: authentication_result[COGNITO_RESPONSE_KEY_EXPIRES_IN]
-        })
+        return build_response(HTTP_STATUS_OK, {}, [
+            build_cookie(ID_TOKEN_COOKIE_NAME, authentication_result[COGNITO_RESPONSE_KEY_ID_TOKEN], LOGIN_COOKIE_MAX_AGE_SECONDS),
+            build_cookie(REFRESH_TOKEN_COOKIE_NAME, authentication_result[COGNITO_RESPONSE_KEY_REFRESH_TOKEN], LOGIN_COOKIE_MAX_AGE_SECONDS),
+        ])
 
     except Exception as e:
         print(f"Error: {str(e)}")
@@ -136,15 +134,19 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
         return build_response(HTTP_STATUS_SERVER_ERROR, {RESPONSE_KEY_MESSAGE: MESSAGE_UNKNOWN_ERROR})
 
 
-def build_response(status_code: int, body: Dict[str, Union[str, int]]) -> Dict[str, Union[str, int, Dict[str, str]]]:
-    return {
+def build_response(status_code: int, body: Dict[str, Union[str, int]], cookies: Optional[List[str]] = None) -> Dict[str, Union[str, int, Dict[str, str], Dict[str, List[str]]]]:
+    response = {
         'statusCode': status_code,
-        'headers': {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': os.environ.get(ENV_ALLOWED_ORIGIN)
-        },
+        'headers': {'Content-Type': 'application/json'},
         'body': json.dumps(body)
     }
+    if cookies:
+        response['multiValueHeaders'] = {'Set-Cookie': cookies}
+    return response
+
+
+def build_cookie(name: str, value: str, max_age_seconds: int) -> str:
+    return f'{name}={value}; Max-Age={max_age_seconds}; {COOKIE_ATTRIBUTES}'
 
 
 def parse_phone_number(phone_number: Optional[str]) -> Optional[phonenumbers.PhoneNumber]:

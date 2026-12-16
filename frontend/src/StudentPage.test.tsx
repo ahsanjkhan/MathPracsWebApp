@@ -1,25 +1,15 @@
 import { screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { AuthState } from './auth';
-import { AUTH_STORAGE_KEY, ROUTE_STUDENT_TAB } from './constants';
+import { ROUTE_STUDENT_TAB } from './constants';
 import StudentPage from './StudentPage';
 import { renderWithMantine } from './test/render';
 
-const auth: AuthState = {
-  phoneNumber: '+18324174712',
-  idToken: 'id-token',
-  accessToken: 'access-token',
-  refreshToken: 'refresh-token',
-  expiresAt: Date.now() + 60 * 60 * 1000,
-};
-
 function renderStudentPage(path: string) {
-  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
   return renderWithMantine(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path={ROUTE_STUDENT_TAB} element={<StudentPage apiUrl="https://api.example.com/prod/" onLoggedOut={vi.fn()} />} />
+        <Route path={ROUTE_STUDENT_TAB} element={<StudentPage onLoggedOut={vi.fn()} />} />
       </Routes>
     </MemoryRouter>,
   );

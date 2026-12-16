@@ -1,7 +1,7 @@
 import json
 import os
 import time
-from typing import Dict, Union
+from typing import Dict, List, Union
 
 import boto3
 from aws_lambda_typing import context as lambda_context
@@ -29,10 +29,9 @@ def emit_metric(metric_name: str, reason: str) -> None:
         print(f"Failed to emit metric {metric_name}/{reason}: {e}")
 
 
-def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context: lambda_context.Context) -> Dict[str, Union[str, int, Dict[str, str]]]:
+def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context: lambda_context.Context) -> Dict[str, Union[str, int, Dict[str, str], Dict[str, List[str]]]]:
     try:
-        body = json.loads(event.get(EVENT_KEY_BODY) or '{}')
-        refresh_token = body.get(BODY_KEY_REFRESH_TOKEN)
+        refresh_token = get_request_cookies(event).get(REFRESH_TOKEN_COOKIE_NAME)
         if not refresh_token:
             return build_response(HTTP_STATUS_OK, MESSAGE_LOGGED_OUT)
 
@@ -55,15 +54,32 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
         return build_response(HTTP_STATUS_SERVER_ERROR, MESSAGE_UNKNOWN_ERROR)
 
 
-def build_response(status_code: int, message: str) -> Dict[str, Union[str, int, Dict[str, str]]]:
+def build_response(status_code: int, message: str) -> Dict[str, Union[str, int, Dict[str, str], Dict[str, List[str]]]]:
     return {
         'statusCode': status_code,
-        'headers': {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': os.environ.get(ENV_ALLOWED_ORIGIN)
-        },
+        'headers': {'Content-Type': 'application/json'},
+        'multiValueHeaders': {'Set-Cookie': build_expired_cookies()},
         'body': json.dumps({RESPONSE_KEY_MESSAGE: message})
     }
+
+
+def build_cookie(name: str, value: str, max_age_seconds: int) -> str:
+    return f'{name}={value}; Max-Age={max_age_seconds}; {COOKIE_ATTRIBUTES}'
+
+
+def build_expired_cookies() -> List[str]:
+    return [build_cookie(ID_TOKEN_COOKIE_NAME, '', 0), build_cookie(REFRESH_TOKEN_COOKIE_NAME, '', 0)]
+
+
+def get_request_cookies(event: Dict) -> Dict[str, str]:
+    headers = event.get(EVENT_KEY_HEADERS) or {}
+    cookie_header = next((value for name, value in headers.items() if name.lower() == HEADER_COOKIE), '') or ''
+    cookies = {}
+    for cookie in cookie_header.split(';'):
+        name, separator, value = cookie.strip().partition('=')
+        if separator:
+            cookies[name] = value
+    return cookies
 
 
 def get_client_secret() -> str:

@@ -1,7 +1,6 @@
 import { CONFIG_FILE_PATH } from './constants';
 
 export interface AppConfig {
-  apiUrl: string;
   turnstileSiteKey: string;
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Center, Container, Loader, Space } from '@mantine/core';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { AuthState, restoreAuth } from './auth';
+import { clearLoggedIn, isLoggedIn, markLoggedIn } from './auth';
 import { AppConfig, loadConfig } from './config';
 import { MESSAGE_UNKNOWN_ERROR, ROUTE_HOME, ROUTE_LOGIN, ROUTE_STUDENT, ROUTE_STUDENT_TAB } from './constants';
 import HomePage from './HomePage';
@@ -10,21 +10,26 @@ import StudentPage from './StudentPage';
 
 export default function App() {
   const [config, setConfig] = useState<AppConfig | null>(null);
-  const [auth, setAuth] = useState<AuthState | null>(null);
+  const [loggedIn, setLoggedIn] = useState(isLoggedIn);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     loadConfig()
-      .then(async (loadedConfig) => {
-        setConfig(loadedConfig);
-        setAuth(await restoreAuth(loadedConfig.apiUrl));
-      })
+      .then(setConfig)
       .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }, []);
 
-  const handleLoggedOut = useCallback(() => setAuth(null), []);
+  const handleLoggedOut = useCallback(() => {
+    clearLoggedIn();
+    setLoggedIn(false);
+  }, []);
+
+  const handleLoggedIn = useCallback(() => {
+    markLoggedIn();
+    setLoggedIn(true);
+  }, []);
 
   let content;
   if (loading) {
@@ -40,19 +45,19 @@ export default function App() {
       <Routes>
         <Route
           path={ROUTE_HOME}
-          element={auth ? <HomePage apiUrl={config.apiUrl} auth={auth} onLoggedOut={handleLoggedOut} /> : <Navigate to={ROUTE_LOGIN} replace />}
+          element={loggedIn ? <HomePage onLoggedOut={handleLoggedOut} /> : <Navigate to={ROUTE_LOGIN} replace />}
         />
         <Route
           path={ROUTE_LOGIN}
-          element={auth ? <Navigate to={ROUTE_HOME} replace /> : <LoginPage apiUrl={config.apiUrl} turnstileSiteKey={config.turnstileSiteKey} onLoggedIn={setAuth} />}
+          element={loggedIn ? <Navigate to={ROUTE_HOME} replace /> : <LoginPage turnstileSiteKey={config.turnstileSiteKey} onLoggedIn={handleLoggedIn} />}
         />
         <Route
           path={ROUTE_STUDENT_TAB}
-          element={auth ? <StudentPage apiUrl={config.apiUrl} onLoggedOut={handleLoggedOut} /> : <Navigate to={ROUTE_LOGIN} replace />}
+          element={loggedIn ? <StudentPage onLoggedOut={handleLoggedOut} /> : <Navigate to={ROUTE_LOGIN} replace />}
         />
         <Route
           path={ROUTE_STUDENT}
-          element={auth ? <StudentPage apiUrl={config.apiUrl} onLoggedOut={handleLoggedOut} /> : <Navigate to={ROUTE_LOGIN} replace />}
+          element={loggedIn ? <StudentPage onLoggedOut={handleLoggedOut} /> : <Navigate to={ROUTE_LOGIN} replace />}
         />
         <Route path="*" element={<Navigate to={ROUTE_HOME} replace />} />
       </Routes>

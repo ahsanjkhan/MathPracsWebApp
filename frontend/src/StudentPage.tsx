@@ -29,20 +29,20 @@ function studentApiPath(studentName: string, path: string): string {
   return `${API_PATH_STUDENTS}/${encodeURIComponent(studentName)}/${path}`;
 }
 
-function HistoryPanel({ apiUrl, studentName, onLoggedOut }: { apiUrl: string; studentName: string; onLoggedOut: () => void }) {
-  const { data, loadFailed } = useAuthorizedData<SessionHistoryResponse>(apiUrl, studentApiPath(studentName, API_PATH_SESSION_HISTORY), onLoggedOut);
+function HistoryPanel({ studentName, onLoggedOut }: { studentName: string; onLoggedOut: () => void }) {
+  const { data, loadFailed } = useAuthorizedData<SessionHistoryResponse>(studentApiPath(studentName, API_PATH_SESSION_HISTORY), onLoggedOut);
   return <HistoryTab data={data} loadFailed={loadFailed} />;
 }
 
-function PaymentsPanel({ apiUrl, studentName, onLoggedOut }: { apiUrl: string; studentName: string; onLoggedOut: () => void }) {
-  const { data, loadFailed } = useAuthorizedData<PaymentsResponse>(apiUrl, studentApiPath(studentName, API_PATH_PAYMENTS), onLoggedOut);
+function PaymentsPanel({ studentName, onLoggedOut }: { studentName: string; onLoggedOut: () => void }) {
+  const { data, loadFailed } = useAuthorizedData<PaymentsResponse>(studentApiPath(studentName, API_PATH_PAYMENTS), onLoggedOut);
   return <PaymentsTab data={data} loadFailed={loadFailed} />;
 }
 
-export default function StudentPage({ apiUrl, onLoggedOut }: { apiUrl: string; onLoggedOut: () => void }) {
+export default function StudentPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const { studentName = '', tab = STUDENT_TAB_UPCOMING } = useParams();
   const navigate = useNavigate();
-  const upcoming = useAuthorizedData<UpcomingSessionsResponse>(apiUrl, studentApiPath(studentName, API_PATH_UPCOMING_SESSIONS), onLoggedOut);
+  const upcoming = useAuthorizedData<UpcomingSessionsResponse>(studentApiPath(studentName, API_PATH_UPCOMING_SESSIONS), onLoggedOut);
 
   if (!STUDENT_TABS.includes(tab)) {
     return <Navigate to={`/students/${encodeURIComponent(studentName)}/${STUDENT_TAB_UPCOMING}`} replace />;
@@ -96,10 +96,10 @@ export default function StudentPage({ apiUrl, onLoggedOut }: { apiUrl: string; o
             {tab === STUDENT_TAB_UPCOMING && <UpcomingTab data={upcoming.data} loadFailed={upcoming.loadFailed} />}
           </Tabs.Panel>
           <Tabs.Panel value={STUDENT_TAB_HISTORY} pt="md">
-            {tab === STUDENT_TAB_HISTORY && <HistoryPanel apiUrl={apiUrl} studentName={studentName} onLoggedOut={onLoggedOut} />}
+            {tab === STUDENT_TAB_HISTORY && <HistoryPanel studentName={studentName} onLoggedOut={onLoggedOut} />}
           </Tabs.Panel>
           <Tabs.Panel value={STUDENT_TAB_PAYMENTS} pt="md">
-            {tab === STUDENT_TAB_PAYMENTS && <PaymentsPanel apiUrl={apiUrl} studentName={studentName} onLoggedOut={onLoggedOut} />}
+            {tab === STUDENT_TAB_PAYMENTS && <PaymentsPanel studentName={studentName} onLoggedOut={onLoggedOut} />}
           </Tabs.Panel>
         </Tabs>
       </Stack>
