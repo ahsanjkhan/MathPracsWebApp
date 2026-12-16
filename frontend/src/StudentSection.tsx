@@ -1,4 +1,4 @@
-import { Button, Card, Group, Stack, Text, Title } from '@mantine/core';
+import { Button, Card, Divider, Group, Stack, Text, Title } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import { ICON_SIZE_SMALL, STUDENT_TAB_UPCOMING } from './constants';
@@ -46,6 +46,7 @@ export default function StudentSection({ student }: { student: StudentSummary })
                 tutorName={session.tutorName}
               />
             ))}
+            <Divider />
           </Stack>
         ) : (
           <Text>No upcoming sessions</Text>
