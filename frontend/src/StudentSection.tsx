@@ -1,6 +1,7 @@
-import { Anchor, Card, Group, Stack, Text, Title } from '@mantine/core';
+import { Button, Card, Group, Stack, Text, Title } from '@mantine/core';
+import { IconChevronRight } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
-import { STUDENT_TAB_UPCOMING } from './constants';
+import { ICON_SIZE_SMALL, STUDENT_TAB_UPCOMING } from './constants';
 import { formatBalance } from './format';
 import SessionRow from './SessionRow';
 
@@ -49,9 +50,15 @@ export default function StudentSection({ student }: { student: StudentSummary })
         ) : (
           <Text>No upcoming sessions</Text>
         )}
-        <Anchor component={Link} to={`/students/${encodeURIComponent(student.studentName)}/${STUDENT_TAB_UPCOMING}`} size="sm">
+        <Button
+          component={Link}
+          to={`/students/${encodeURIComponent(student.studentName)}/${STUDENT_TAB_UPCOMING}`}
+          variant="light"
+          fullWidth
+          rightSection={<IconChevronRight size={ICON_SIZE_SMALL} />}
+        >
           View details
-        </Anchor>
+        </Button>
       </Stack>
     </Card>
   );
