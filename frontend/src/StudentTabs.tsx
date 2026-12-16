@@ -18,6 +18,7 @@ import { UpcomingSession } from './StudentSection';
 
 export interface UpcomingSessionsResponse {
   timezone: string | null;
+  docUrl: string | null;
   sessions: UpcomingSession[];
 }
 

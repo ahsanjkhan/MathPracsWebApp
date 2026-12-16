@@ -75,7 +75,7 @@ def list_upcoming_sessions(student_name: str) -> Dict[str, Union[Optional[str], 
     attach_tutor_names(sessions)
 
     print(f"Listed {len(sessions)} upcoming session(s)")
-    return {RESPONSE_KEY_TIMEZONE: student_timezone, RESPONSE_KEY_SESSIONS: sessions}
+    return {RESPONSE_KEY_TIMEZONE: student_timezone, RESPONSE_KEY_DOC_URL: get_doc_url(student), RESPONSE_KEY_SESSIONS: sessions}
 
 
 @app.get(ROUTE_SESSION_HISTORY)
@@ -189,6 +189,7 @@ def build_student_summary(student_metadata: Dict) -> Optional[Dict[str, Union[st
         RESPONSE_KEY_STUDENT_NAME: student_name,
         RESPONSE_KEY_BALANCE: float(student.get(DYNAMODB_KEY_BALANCE, 0)),
         RESPONSE_KEY_TIMEZONE: student_timezone,
+        RESPONSE_KEY_DOC_URL: get_doc_url(student),
         RESPONSE_KEY_UPCOMING_SESSIONS: get_upcoming_sessions(student_name, student_timezone, student, STUDENT_LIST_UPCOMING_SESSIONS_LIMIT),
     }
 
@@ -290,6 +291,13 @@ def get_student(student_name: str) -> Optional[Dict]:
         print(f"Failed to read student from StudentsV2: {e}")
         emit_metric("StudentInfoDDB", "GetStudentException")
         raise
+
+
+def get_doc_url(student: Optional[Dict]) -> Optional[str]:
+    doc_url = (student or {}).get(DYNAMODB_KEY_DOC_URL)
+    if isinstance(doc_url, str) and doc_url.startswith(GOOGLE_DOC_URL_PREFIX):
+        return doc_url
+    return None
 
 
 def parse_limit(raw_limit: Optional[str]) -> Optional[int]:

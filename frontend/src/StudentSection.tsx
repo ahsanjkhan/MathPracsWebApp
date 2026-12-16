@@ -1,5 +1,5 @@
 import { Button, Card, Divider, Group, Stack, Text, Title } from '@mantine/core';
-import { IconChevronRight } from '@tabler/icons-react';
+import { IconChevronRight, IconFileText } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import { ICON_SIZE_SMALL, STUDENT_TAB_UPCOMING } from './constants';
 import { formatBalance } from './format';
@@ -16,6 +16,7 @@ export interface StudentSummary {
   studentName: string;
   balance: number;
   timezone: string | null;
+  docUrl: string | null;
   upcomingSessions: UpcomingSession[];
 }
 
@@ -51,15 +52,30 @@ export default function StudentSection({ student }: { student: StudentSummary })
         ) : (
           <Text>No upcoming sessions</Text>
         )}
-        <Button
-          component={Link}
-          to={`/students/${encodeURIComponent(student.studentName)}/${STUDENT_TAB_UPCOMING}`}
-          variant="light"
-          fullWidth
-          rightSection={<IconChevronRight size={ICON_SIZE_SMALL} />}
-        >
-          View details
-        </Button>
+        <Stack gap="xs">
+          <Button
+            component={Link}
+            to={`/students/${encodeURIComponent(student.studentName)}/${STUDENT_TAB_UPCOMING}`}
+            variant="light"
+            fullWidth
+            rightSection={<IconChevronRight size={ICON_SIZE_SMALL} />}
+          >
+            View details
+          </Button>
+          {student.docUrl && (
+            <Button
+              component="a"
+              href={student.docUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="default"
+              fullWidth
+              leftSection={<IconFileText size={ICON_SIZE_SMALL} />}
+            >
+              Google Doc
+            </Button>
+          )}
+        </Stack>
       </Stack>
     </Card>
   );
