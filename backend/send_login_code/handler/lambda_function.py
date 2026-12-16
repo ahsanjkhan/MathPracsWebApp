@@ -114,10 +114,7 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
 def build_response(status_code: int, message: str) -> Dict[str, Union[str, int, Dict[str, str]]]:
     return {
         'statusCode': status_code,
-        'headers': {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': os.environ.get(ENV_ALLOWED_ORIGIN)
-        },
+        'headers': {'Content-Type': 'application/json'},
         'body': json.dumps({RESPONSE_KEY_MESSAGE: message})
     }
 

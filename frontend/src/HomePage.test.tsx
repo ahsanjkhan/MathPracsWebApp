@@ -1,60 +1,64 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { AuthState } from './auth';
-import { AUTH_STORAGE_KEY } from './constants';
 import HomePage from './HomePage';
 import { MemoryRouter } from 'react-router-dom';
 import { renderWithMantine } from './test/render';
 
-const API_URL = 'https://api.example.com/prod/';
-
-const auth: AuthState = {
-  phoneNumber: '+18324174712',
-  idToken: 'id-token',
-  accessToken: 'access-token',
-  refreshToken: 'refresh-token',
-  expiresAt: Date.now() + 60 * 60 * 1000,
-};
-
-function mockFetch(status: number, body: object) {
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status }));
+function jsonResponse(status: number, body: object) {
+  return new Response(JSON.stringify(body), { status });
 }
 
 describe('HomePage', () => {
-  it('shows one section per student and sends the ID token', async () => {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
-    const fetchMock = mockFetch(200, {
+  it('shows the logged-in number and one section per student from /api, sending no token itself', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(200, {
+      phoneNumber: '+15555550100',
       students: [
         { studentName: 'Isaac SAT', balance: 120, timezone: 'America/Chicago', upcomingSessions: [] },
         { studentName: 'Maya', balance: 0, timezone: 'America/New_York', upcomingSessions: [] },
       ],
-    });
+    }));
 
-    renderWithMantine(<MemoryRouter><HomePage apiUrl={API_URL} auth={auth} onLoggedOut={vi.fn()} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText('Isaac SAT')).toBeInTheDocument();
     expect(screen.getByText('Maya')).toBeInTheDocument();
+    expect(screen.getByText('Logged in as +1 555 555 0100')).toBeInTheDocument();
     const [url, options] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe(`${API_URL}students`);
-    expect((options as RequestInit).headers).toEqual({ Authorization: 'id-token' });
+    expect(String(url)).toBe('/api/students');
+    expect(options).toBeUndefined();
   });
 
-  it('logs the parent out when the API says the login expired', async () => {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
-    mockFetch(401, { message: 'Unauthorized' });
+  it('refreshes the login once and retries when the ID token has expired', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(401, { message: 'Unauthorized' }))
+      .mockResolvedValueOnce(jsonResponse(200, {}))
+      .mockResolvedValueOnce(jsonResponse(200, { phoneNumber: '+15555550100', students: [] }));
     const onLoggedOut = vi.fn();
 
-    renderWithMantine(<MemoryRouter><HomePage apiUrl={API_URL} auth={auth} onLoggedOut={onLoggedOut} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={onLoggedOut} /></MemoryRouter>);
+
+    expect(await screen.findByText('Logged in as +1 555 555 0100')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/students', '/api/login/refresh', '/api/students']);
+    expect(fetchMock.mock.calls[1][1]).toEqual({ method: 'POST' });
+    expect(onLoggedOut).not.toHaveBeenCalled();
+  });
+
+  it('logs the parent out when the login cannot be refreshed', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(401, { message: 'Unauthorized' }))
+      .mockResolvedValueOnce(jsonResponse(401, { message: 'Your session has expired. Please log in again.' }));
+    const onLoggedOut = vi.fn();
+
+    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={onLoggedOut} /></MemoryRouter>);
 
     await waitFor(() => expect(onLoggedOut).toHaveBeenCalled());
-    expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('shows the error message when the students cannot be loaded', async () => {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth));
-    mockFetch(500, { message: 'Something went wrong. Please try again later.' });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(500, { message: 'Something went wrong. Please try again later.' }));
 
-    renderWithMantine(<MemoryRouter><HomePage apiUrl={API_URL} auth={auth} onLoggedOut={vi.fn()} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText('Something went wrong. Please try again later.')).toBeInTheDocument();
   });
