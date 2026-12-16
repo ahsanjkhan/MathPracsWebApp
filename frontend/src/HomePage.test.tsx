@@ -9,20 +9,21 @@ function jsonResponse(status: number, body: object) {
 }
 
 describe('HomePage', () => {
-  it('shows the logged-in number and one section per student from /api, sending no token itself', async () => {
+  it('shows one section per student from /api and passes up the logged-in number, sending no token itself', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(200, {
       phoneNumber: '+15555550100',
       students: [
-        { studentName: 'Isaac SAT', balance: 120, timezone: 'America/Chicago', upcomingSessions: [] },
-        { studentName: 'Maya', balance: 0, timezone: 'America/New_York', upcomingSessions: [] },
+        { studentName: 'Isaac SAT', balance: 120, timezone: 'America/Chicago', docUrl: null, upcomingSessions: [] },
+        { studentName: 'Maya', balance: 0, timezone: 'America/New_York', docUrl: null, upcomingSessions: [] },
       ],
     }));
 
-    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={vi.fn()} /></MemoryRouter>);
+    const onPhoneNumberLoaded = vi.fn();
+    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={vi.fn()} onPhoneNumberLoaded={onPhoneNumberLoaded} /></MemoryRouter>);
 
     expect(await screen.findByText('Isaac SAT')).toBeInTheDocument();
     expect(screen.getByText('Maya')).toBeInTheDocument();
-    expect(screen.getByText('Logged in as +1 555 555 0100')).toBeInTheDocument();
+    expect(onPhoneNumberLoaded).toHaveBeenCalledWith('+15555550100');
     const [url, options] = fetchMock.mock.calls[0];
     expect(String(url)).toBe('/api/students');
     expect(options).toBeUndefined();
@@ -35,9 +36,10 @@ describe('HomePage', () => {
       .mockResolvedValueOnce(jsonResponse(200, { phoneNumber: '+15555550100', students: [] }));
     const onLoggedOut = vi.fn();
 
-    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={onLoggedOut} /></MemoryRouter>);
+    const onPhoneNumberLoaded = vi.fn();
+    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={onLoggedOut} onPhoneNumberLoaded={onPhoneNumberLoaded} /></MemoryRouter>);
 
-    expect(await screen.findByText('Logged in as +1 555 555 0100')).toBeInTheDocument();
+    await waitFor(() => expect(onPhoneNumberLoaded).toHaveBeenCalledWith('+15555550100'));
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/students', '/api/login/refresh', '/api/students']);
     expect(fetchMock.mock.calls[1][1]).toEqual({ method: 'POST' });
     expect(onLoggedOut).not.toHaveBeenCalled();
@@ -49,7 +51,7 @@ describe('HomePage', () => {
       .mockResolvedValueOnce(jsonResponse(401, { message: 'Your session has expired. Please log in again.' }));
     const onLoggedOut = vi.fn();
 
-    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={onLoggedOut} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={onLoggedOut} onPhoneNumberLoaded={vi.fn()} /></MemoryRouter>);
 
     await waitFor(() => expect(onLoggedOut).toHaveBeenCalled());
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -58,7 +60,7 @@ describe('HomePage', () => {
   it('shows the error message when the students cannot be loaded', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(500, { message: 'Something went wrong. Please try again later.' }));
 
-    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={vi.fn()} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={vi.fn()} onPhoneNumberLoaded={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText('Something went wrong. Please try again later.')).toBeInTheDocument();
   });

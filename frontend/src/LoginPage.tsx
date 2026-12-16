@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { Alert, Button, Card, Center, Group, PinInput, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Card, Center, Group, Image, PinInput, Stack, Text, Title } from '@mantine/core';
 import { Turnstile, TurnstileInstance } from '@marsidev/react-turnstile';
 import { postJson } from './api';
-import { API_PATH_LOGIN_CODE, API_PATH_LOGIN_VERIFY, DEFAULT_COUNTRY, LOGIN_CODE_LENGTH, MESSAGE_UNKNOWN_ERROR, TURNSTILE_APPEARANCE } from './constants';
+import { API_PATH_LOGIN_CODE, API_PATH_LOGIN_VERIFY, DEFAULT_COUNTRY, LOGIN_CODE_LENGTH, LOGIN_LOGO_WIDTH, LOGO_ALT_TEXT, LOGO_DETAILED_PATH, MESSAGE_UNKNOWN_ERROR, TURNSTILE_APPEARANCE } from './constants';
 import PhoneNumberInput, { PhoneNumberValue, toE164 } from './PhoneNumberInput';
 
 interface Notice {
@@ -10,7 +10,7 @@ interface Notice {
   text: string;
 }
 
-export default function LoginPage({ turnstileSiteKey, onLoggedIn }: { turnstileSiteKey: string; onLoggedIn: () => void }) {
+export default function LoginPage({ turnstileSiteKey, onLoggedIn }: { turnstileSiteKey: string; onLoggedIn: (phoneNumber: string) => void }) {
   const [phone, setPhone] = useState<PhoneNumberValue>({ country: DEFAULT_COUNTRY, nationalNumber: '' });
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
@@ -60,7 +60,7 @@ export default function LoginPage({ turnstileSiteKey, onLoggedIn }: { turnstileS
     try {
       const { status, data } = await postJson(API_PATH_LOGIN_VERIFY, { phoneNumber, code });
       if (status === 200) {
-        onLoggedIn();
+        onLoggedIn(phoneNumber);
       } else {
         setNotice({ type: 'error', text: data.message ?? MESSAGE_UNKNOWN_ERROR });
       }
@@ -74,6 +74,9 @@ export default function LoginPage({ turnstileSiteKey, onLoggedIn }: { turnstileS
   return (
     <Card>
       <Stack>
+        <Center>
+          <Image src={LOGO_DETAILED_PATH} alt={LOGO_ALT_TEXT} w={LOGIN_LOGO_WIDTH} fit="contain" />
+        </Center>
         <Title order={2}>Log in to MathPracs</Title>
         <PhoneNumberInput value={phone} onChange={changePhone} disabled={sendingCode || loggingIn} />
         <Center>

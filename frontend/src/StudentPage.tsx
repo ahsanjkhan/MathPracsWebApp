@@ -1,5 +1,5 @@
 import { Alert, Anchor, Card, Center, Loader, Stack, Tabs, Text, Title } from '@mantine/core';
-import { IconArrowLeft } from '@tabler/icons-react';
+import { IconArrowLeft, IconFileText } from '@tabler/icons-react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   API_PATH_PAYMENTS,
@@ -86,6 +86,11 @@ export default function StudentPage({ onLoggedOut }: { onLoggedOut: () => void }
       <Stack gap="sm">
         {homeLink}
         <Title order={2}>{studentName}</Title>
+        {upcoming.data.docUrl && (
+          <Anchor href={upcoming.data.docUrl} target="_blank" rel="noopener noreferrer" size="sm">
+            <IconFileText size={ICON_SIZE_SMALL} /> Open Google Doc
+          </Anchor>
+        )}
         <Tabs value={tab} onChange={(value) => value && navigate(`/students/${encodeURIComponent(studentName)}/${value}`)}>
           <Tabs.List>
             <Tabs.Tab value={STUDENT_TAB_UPCOMING}>Upcoming</Tabs.Tab>

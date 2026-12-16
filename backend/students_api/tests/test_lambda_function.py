@@ -96,8 +96,8 @@ def lambda_function(monkeypatch):
         metadata_table.put_item(Item={'studentName': 'Not In Students', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
         metadata_table.put_item(Item={'studentName': 'Other Kid', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {OTHER_PHONE_NUMBER: {'sessionReminders': True}}})
 
-        students_table.put_item(Item={'studentName': 'Isaac SAT', 'balance': 120})
-        students_table.put_item(Item={'studentName': 'Maya', 'balance': 0})
+        students_table.put_item(Item={'studentName': 'Isaac SAT', 'balance': 120, 'docUrl': 'https://docs.google.com/document/d/isaac-doc/edit'})
+        students_table.put_item(Item={'studentName': 'Maya', 'balance': 0, 'docUrl': 'javascript:alert(1)'})
         students_table.put_item(Item={'studentName': 'No Timezone', 'balance': 50})
         students_table.put_item(Item={'studentName': 'Other Kid', 'balance': 10})
 
@@ -176,6 +176,9 @@ def test_list_students_returns_linked_students_with_next_three_sessions(lambda_f
 
     isaac = students['Isaac SAT']
     assert isaac['balance'] == 120
+    assert isaac['docUrl'] == 'https://docs.google.com/document/d/isaac-doc/edit'
+    assert students['Maya']['docUrl'] is None
+    assert students['No Timezone']['docUrl'] is None
     assert isaac['timezone'] == 'America/Chicago'
     assert [session['isDemo'] for session in isaac['upcomingSessions']] == [False, True, False]
     starts = [session['utcStart'] for session in isaac['upcomingSessions']]
@@ -379,3 +382,10 @@ def test_payments_never_read_or_return_who_collected_a_payment(lambda_function):
     assert queried_items
     assert all('actionBy' not in item for item in queried_items)
     assert 'actionBy' not in json.dumps(body)
+
+
+def test_upcoming_sessions_include_the_students_google_doc_link(lambda_function):
+    status, body = call(lambda_function, upcoming_sessions_event('Isaac%20SAT'))
+
+    assert status == 200
+    assert body['docUrl'] == 'https://docs.google.com/document/d/isaac-doc/edit'

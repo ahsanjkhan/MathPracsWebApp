@@ -8,6 +8,7 @@ const student: StudentSummary = {
   studentName: 'Isaac SAT',
   balance: 120,
   timezone: 'America/Chicago',
+  docUrl: 'https://docs.google.com/document/d/isaac-doc/edit',
   upcomingSessions: [
     { utcStart: '2026-12-16T00:00:00+00:00', utcEnd: '2026-12-16T01:00:00+00:00', isDemo: false, tutorName: 'Ibrahim' },
     { utcStart: '2026-12-17T00:00:00+00:00', utcEnd: '2026-12-17T01:00:00+00:00', isDemo: true, tutorName: null },
@@ -70,5 +71,20 @@ describe('StudentSection', () => {
     renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
 
     expect(screen.getByText('View details').closest('a')).toHaveAttribute('href', '/students/Isaac%20SAT/upcoming');
+  });
+
+  it('opens the student\'s Google Doc in a new tab', () => {
+    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+
+    const docLink = screen.getByText('Google Doc').closest('a');
+    expect(docLink).toHaveAttribute('href', 'https://docs.google.com/document/d/isaac-doc/edit');
+    expect(docLink).toHaveAttribute('target', '_blank');
+    expect(docLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('shows no Google Doc button when the student has no doc', () => {
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, docUrl: null }} /></MemoryRouter>);
+
+    expect(screen.queryByText('Google Doc')).not.toBeInTheDocument();
   });
 });

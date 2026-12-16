@@ -6,8 +6,13 @@ export function isLoggedIn(): boolean {
   return localStorage.getItem(LOGGED_IN_STORAGE_KEY) !== null;
 }
 
-export function markLoggedIn(): void {
-  localStorage.setItem(LOGGED_IN_STORAGE_KEY, String(Date.now()));
+export function getLoggedInPhoneNumber(): string {
+  const stored = localStorage.getItem(LOGGED_IN_STORAGE_KEY) ?? '';
+  return stored.startsWith('+') ? stored : '';
+}
+
+export function markLoggedIn(phoneNumber: string): void {
+  localStorage.setItem(LOGGED_IN_STORAGE_KEY, phoneNumber);
 }
 
 export function clearLoggedIn(): void {

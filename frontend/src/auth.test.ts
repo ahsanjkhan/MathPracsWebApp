@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { clearLoggedIn, isLoggedIn, logout, markLoggedIn } from './auth';
+import { clearLoggedIn, getLoggedInPhoneNumber, isLoggedIn, logout, markLoggedIn } from './auth';
 import { LEGACY_AUTH_STORAGE_KEY } from './constants';
 
 describe('auth', () => {
@@ -9,15 +9,16 @@ describe('auth', () => {
     expect(isLoggedIn()).toBe(false);
     expect(localStorage.getItem(LEGACY_AUTH_STORAGE_KEY)).toBeNull();
 
-    markLoggedIn();
+    markLoggedIn('+15555550123');
     expect(isLoggedIn()).toBe(true);
+    expect(getLoggedInPhoneNumber()).toBe('+15555550123');
     clearLoggedIn();
     expect(isLoggedIn()).toBe(false);
   });
 
   it('logs out through /api without sending any token in the body', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
-    markLoggedIn();
+    markLoggedIn('+15555550123');
 
     await logout();
 
