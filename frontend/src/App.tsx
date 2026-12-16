@@ -79,7 +79,7 @@ export default function App() {
 
   return (
     <AppShell header={{ height: NAVBAR_HEIGHT }} padding="md">
-      <AppShell.Header>
+      <AppShell.Header bg="white">
         <Navbar loggedIn={loggedIn} phoneNumber={phoneNumber} onLogOut={handleLogOut} />
       </AppShell.Header>
       <AppShell.Main>

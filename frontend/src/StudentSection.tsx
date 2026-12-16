@@ -52,7 +52,16 @@ export default function StudentSection({ student }: { student: StudentSummary })
         ) : (
           <Text>No upcoming sessions</Text>
         )}
-        <Group grow>
+        <Stack gap="xs">
+          <Button
+            component={Link}
+            to={`/students/${encodeURIComponent(student.studentName)}/${STUDENT_TAB_UPCOMING}`}
+            variant="light"
+            fullWidth
+            rightSection={<IconChevronRight size={ICON_SIZE_SMALL} />}
+          >
+            View details
+          </Button>
           {student.docUrl && (
             <Button
               component="a"
@@ -60,20 +69,13 @@ export default function StudentSection({ student }: { student: StudentSummary })
               target="_blank"
               rel="noopener noreferrer"
               variant="default"
+              fullWidth
               leftSection={<IconFileText size={ICON_SIZE_SMALL} />}
             >
               Google Doc
             </Button>
           )}
-          <Button
-            component={Link}
-            to={`/students/${encodeURIComponent(student.studentName)}/${STUDENT_TAB_UPCOMING}`}
-            variant="light"
-            rightSection={<IconChevronRight size={ICON_SIZE_SMALL} />}
-          >
-            View details
-          </Button>
-        </Group>
+        </Stack>
       </Stack>
     </Card>
   );
