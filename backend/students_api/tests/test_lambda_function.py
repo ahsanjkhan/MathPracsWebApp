@@ -384,8 +384,9 @@ def test_payments_never_read_or_return_who_collected_a_payment(lambda_function):
     assert 'actionBy' not in json.dumps(body)
 
 
-def test_upcoming_sessions_include_the_students_google_doc_link(lambda_function):
+def test_upcoming_sessions_include_the_students_google_doc_link_and_the_logged_in_number(lambda_function):
     status, body = call(lambda_function, upcoming_sessions_event('Isaac%20SAT'))
 
     assert status == 200
     assert body['docUrl'] == 'https://docs.google.com/document/d/isaac-doc/edit'
+    assert body['phoneNumber'] == f'+{PHONE_NUMBER}'

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Alert, Anchor, Card, Center, Loader, Stack, Tabs, Text, Title } from '@mantine/core';
 import { IconArrowLeft, IconFileText } from '@tabler/icons-react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -39,10 +40,17 @@ function PaymentsPanel({ studentName, onLoggedOut }: { studentName: string; onLo
   return <PaymentsTab data={data} loadFailed={loadFailed} />;
 }
 
-export default function StudentPage({ onLoggedOut }: { onLoggedOut: () => void }) {
+export default function StudentPage({ onLoggedOut, onPhoneNumberLoaded }: { onLoggedOut: () => void; onPhoneNumberLoaded: (phoneNumber: string) => void }) {
   const { studentName = '', tab = STUDENT_TAB_UPCOMING } = useParams();
   const navigate = useNavigate();
   const upcoming = useAuthorizedData<UpcomingSessionsResponse>(studentApiPath(studentName, API_PATH_UPCOMING_SESSIONS), onLoggedOut);
+  const loadedPhoneNumber = upcoming.data?.phoneNumber;
+
+  useEffect(() => {
+    if (loadedPhoneNumber) {
+      onPhoneNumberLoaded(loadedPhoneNumber);
+    }
+  }, [loadedPhoneNumber, onPhoneNumberLoaded]);
 
   if (!STUDENT_TABS.includes(tab)) {
     return <Navigate to={`/students/${encodeURIComponent(studentName)}/${STUDENT_TAB_UPCOMING}`} replace />;

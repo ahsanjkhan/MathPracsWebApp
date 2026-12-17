@@ -75,7 +75,7 @@ def list_upcoming_sessions(student_name: str) -> Dict[str, Union[Optional[str], 
     attach_tutor_names(sessions)
 
     print(f"Listed {len(sessions)} upcoming session(s)")
-    return {RESPONSE_KEY_TIMEZONE: student_timezone, RESPONSE_KEY_DOC_URL: get_doc_url(student), RESPONSE_KEY_SESSIONS: sessions}
+    return {RESPONSE_KEY_PHONE_NUMBER: f'+{get_username()}', RESPONSE_KEY_TIMEZONE: student_timezone, RESPONSE_KEY_DOC_URL: get_doc_url(student), RESPONSE_KEY_SESSIONS: sessions}
 
 
 @app.get(ROUTE_SESSION_HISTORY)
