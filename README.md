@@ -33,7 +33,7 @@ The `backend/` folder contains the AWS Lambda Functions:
 `send_login_code` reads the Cloudflare Turnstile secret key from the `mathpracs-web-app-turnstile-credentials` secret (see the MathPracsWebAppCDK README for setup).
 
 `verify_login_code`, `refresh_login` and `logout` read the Cognito App Client secret from AWS Secrets Manager and reuse it for up to 1 hour.
-8. `alarm_notifier` - Posts AWS CloudWatch alarm notifications (from AWS SNS) to the `#web-app` Discord channel.
+8. `alarm_notifier` - Posts AWS CloudWatch alarm notifications (from AWS SNS) to the `#web-app` Discord channel, each with a link to the alarm and a logs link (2 minutes either side of the alarm) for every Lambda that emits metrics, since several of them emit the same metrics.
 
 To run the frontend locally (layout only: login works on the deployed stages, since the API is only reachable on the stage's own domain under `/api/` and `config.json` only exists there):
 ```bash

@@ -66,7 +66,22 @@ def test_an_alarm_is_posted_to_the_web_app_channel_with_links(lambda_function, p
     assert content.startswith('🚨 **WebApp Alarm: mathpracs-web-app-login-security-number-locked**')
     assert 'Time: 2026-12-17T06:00:00.000+0000' in content
     assert '#alarmsV2:alarm/mathpracs-web-app-login-security-number-locked' in content
-    assert '#logsV2:log-groups/log-group/' in content
+
+
+def test_every_alarm_links_the_logs_of_each_lambda_that_emits_metrics(lambda_function, posts):
+    lambda_function.lambda_handler(sns_event({'AlarmName': 'students-api-failed', 'StateChangeTime': '2026-12-17T06:00:00.000+0000'}), None)
+
+    content = posts[0]['json']['content']
+    for label, function_name in [
+        ('Send Login Code', 'send-login-code'),
+        ('Verify Login Code', 'verify-login-code'),
+        ('Refresh Login', 'refresh-login'),
+        ('Logout', 'logout'),
+        ('Auth Challenge', 'auth-challenge'),
+        ('Students API', 'students-api'),
+        ('Verify Service Setup', 'verify-service-setup'),
+    ]:
+        assert f'📋 {label} Logs: https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#logsV2:log-groups/log-group/%2Faws%2Flambda%2Fmathpracs-web-app-{function_name}/log-events?' in content
 
 
 def test_each_alarm_in_the_event_gets_its_own_message(lambda_function, posts):
@@ -88,7 +103,7 @@ def test_alarm_names_are_url_encoded_in_the_link(lambda_function):
 
 
 def test_the_logs_link_covers_two_minutes_either_side_of_the_alarm(lambda_function):
-    url = lambda_function.build_logs_url('2026-12-17T06:00:00.000+0000')
+    url = lambda_function.build_logs_url('/aws/lambda/mathpracs-web-app-students-api', '2026-12-17T06:00:00.000+0000')
 
     query = parse_qs(url.split('/log-events?')[1])
     alarm_time = datetime(2026, 12, 17, 6, 0, tzinfo=timezone.utc)
@@ -99,7 +114,7 @@ def test_the_logs_link_covers_two_minutes_either_side_of_the_alarm(lambda_functi
 def test_an_unreadable_alarm_time_falls_back_to_now(lambda_function):
     before = datetime.now(timezone.utc)
 
-    url = lambda_function.build_logs_url('not a time')
+    url = lambda_function.build_logs_url('/aws/lambda/mathpracs-web-app-students-api', 'not a time')
 
     start = int(parse_qs(url.split('/log-events?')[1])['start'][0])
     assert abs(start - int((before - timedelta(minutes=2)).timestamp() * 1000)) < 5000
