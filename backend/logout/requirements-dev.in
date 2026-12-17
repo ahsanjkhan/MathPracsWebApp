@@ -1,0 +1,3 @@
+-r requirements.in
+pytest>=8.0.0
+moto[secretsmanager,cloudwatch]>=5.0.0

@@ -44,7 +44,7 @@ npm run dev
 
 ### Running The Unit Tests (Required Before Every Pull Request)
 
-Run the unit tests locally and make sure they pass before raising a Pull Request. The CodePipeline in MathPracsWebAppCDK also runs them before deploying, and stops without deploying to Beta or Prod if any fail. The backend tests use pytest, with moto standing in for DynamoDB and CloudWatch and the Twilio, Cloudflare and Cognito calls replaced by test doubles, so they never touch AWS or send a text. Each Lambda with tests has a `tests/` folder and runs on its own (currently `students_api`, `send_login_code` and `verify_login_code`):
+Run the unit tests locally and make sure they pass before raising a Pull Request. The CodePipeline in MathPracsWebAppCDK also runs them before deploying, and stops without deploying to Beta or Prod if any fail. The backend tests use pytest, with moto standing in for DynamoDB and CloudWatch and the Twilio, Cloudflare and Cognito calls replaced by test doubles, so they never touch AWS or send a text. Every Lambda has a `tests/` folder and runs on its own (`students_api`, `send_login_code`, `verify_login_code`, `refresh_login`, `logout`, `auth_challenge`, `verify_service_setup` and `alarm_notifier`):
 ```bash
 cd backend/students_api
 python3 -m venv .venv && source .venv/bin/activate
