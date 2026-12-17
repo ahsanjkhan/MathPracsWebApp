@@ -66,9 +66,20 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
 
         if not any(username in student.get(DYNAMODB_KEY_PHONE_NUMBERS, {}) for student in students_metadata):
             print("Login code verification attempted for an unregistered number")
-            return build_response(HTTP_STATUS_NOT_FOUND, {RESPONSE_KEY_MESSAGE: MESSAGE_NOT_REGISTERED})
+            return build_response(HTTP_STATUS_UNAUTHORIZED, {RESPONSE_KEY_MESSAGE: MESSAGE_CODE_DID_NOT_WORK})
 
         login_attempts_table = dynamodb.Table(os.environ.get(ENV_LOGIN_ATTEMPTS_TABLE_NAME))
+
+        try:
+            code_pending = has_recent_code(login_attempts_table, username)
+        except Exception as e:
+            print(f"Failed to read login attempts: {e}")
+            emit_metric("LoginAttemptsDDB", "GetLoginAttemptsException")
+            raise
+
+        if not code_pending:
+            print("Login code verification attempted with no recent code sent")
+            return build_response(HTTP_STATUS_UNAUTHORIZED, {RESPONSE_KEY_MESSAGE: MESSAGE_CODE_DID_NOT_WORK})
 
         try:
             failed_attempts = reserve_login_attempt(login_attempts_table, username)
@@ -218,9 +229,9 @@ def log_in_with_code(cognito_client, user_pool_id: str, user_pool_client_id: str
 def reserve_login_attempt(login_attempts_table, phone_number: str) -> int:
     response = login_attempts_table.update_item(
         Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number},
-        UpdateExpression=f'ADD {DYNAMODB_KEY_FAILED_ATTEMPTS} :one',
+        UpdateExpression=f'ADD {DYNAMODB_KEY_FAILED_ATTEMPTS} :one SET {DYNAMODB_KEY_EXPIRES_AT} = :expires_at',
         ConditionExpression=f'attribute_not_exists({DYNAMODB_KEY_FAILED_ATTEMPTS}) OR {DYNAMODB_KEY_FAILED_ATTEMPTS} < :max',
-        ExpressionAttributeValues={':one': 1, ':max': MAX_FAILED_LOGIN_ATTEMPTS},
+        ExpressionAttributeValues={':one': 1, ':max': MAX_FAILED_LOGIN_ATTEMPTS, ':expires_at': int(time.time()) + LOCK_DURATION_SECONDS},
         ReturnValues='UPDATED_NEW'
     )
     return int(response['Attributes'][DYNAMODB_KEY_FAILED_ATTEMPTS])
@@ -237,9 +248,15 @@ def release_login_attempt(login_attempts_table, phone_number: str) -> None:
 def lock_phone_number(login_attempts_table, phone_number: str) -> None:
     login_attempts_table.update_item(
         Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number},
-        UpdateExpression=f'SET {DYNAMODB_KEY_LOCKED_AT} = if_not_exists({DYNAMODB_KEY_LOCKED_AT}, :now)',
-        ExpressionAttributeValues={':now': datetime.now(timezone.utc).isoformat()}
+        UpdateExpression=f'SET {DYNAMODB_KEY_LOCKED_AT} = if_not_exists({DYNAMODB_KEY_LOCKED_AT}, :now), {DYNAMODB_KEY_EXPIRES_AT} = :expires_at',
+        ExpressionAttributeValues={':now': datetime.now(timezone.utc).isoformat(), ':expires_at': int(time.time()) + LOCK_DURATION_SECONDS}
     )
+
+
+def has_recent_code(login_attempts_table, phone_number: str) -> bool:
+    item = login_attempts_table.get_item(Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number}).get('Item', {})
+    code_sent_at = item.get(DYNAMODB_KEY_CODE_SENT_AT)
+    return code_sent_at is not None and time.time() - int(code_sent_at) <= CODE_VALIDITY_SECONDS
 
 
 def reset_login_attempts(login_attempts_table, phone_number: str) -> None:
