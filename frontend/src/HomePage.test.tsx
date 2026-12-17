@@ -41,7 +41,7 @@ describe('HomePage', () => {
 
     await waitFor(() => expect(onPhoneNumberLoaded).toHaveBeenCalledWith('+15555550100'));
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/students', '/api/login/refresh', '/api/students']);
-    expect(fetchMock.mock.calls[1][1]).toEqual({ method: 'POST' });
+    expect(fetchMock.mock.calls[1][1]).toEqual({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     expect(onLoggedOut).not.toHaveBeenCalled();
   });
 

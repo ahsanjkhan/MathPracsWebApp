@@ -14,17 +14,20 @@ export async function getJson(path: string): Promise<ApiResponse> {
 }
 
 export async function postJson(path: string, body: object): Promise<ApiResponse> {
-  const response = await fetch(`${API_BASE_PATH}${path}`, {
+  return toApiResponse(await post(path, body));
+}
+
+async function refreshLogin(): Promise<boolean> {
+  const response = await post(API_PATH_LOGIN_REFRESH, {});
+  return response.ok;
+}
+
+function post(path: string, body: object): Promise<Response> {
+  return fetch(`${API_BASE_PATH}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  return toApiResponse(response);
-}
-
-async function refreshLogin(): Promise<boolean> {
-  const response = await fetch(`${API_BASE_PATH}${API_PATH_LOGIN_REFRESH}`, { method: 'POST' });
-  return response.ok;
 }
 
 async function toApiResponse(response: Response): Promise<ApiResponse> {
