@@ -15,6 +15,10 @@ DYNAMODB_KEY_PHONE_NUMBERS = 'phoneNumbers'
 DYNAMODB_KEY_PHONE_NUMBER = 'phoneNumber'
 DYNAMODB_KEY_FAILED_ATTEMPTS = 'failedAttempts'
 DYNAMODB_KEY_LOCKED_AT = 'lockedAt'
+DYNAMODB_KEY_CODE_SENT_AT = 'codeSentAt'
+DYNAMODB_KEY_EXPIRES_AT = 'expiresAt'
+LOCK_DURATION_SECONDS = 60 * 60
+CODE_VALIDITY_SECONDS = 10 * 60
 DYNAMODB_ERROR_CONDITIONAL_CHECK_FAILED = 'ConditionalCheckFailedException'
 
 MAX_FAILED_LOGIN_ATTEMPTS = 5
@@ -46,11 +50,9 @@ HTTP_STATUS_OK = 200
 HTTP_STATUS_BAD_REQUEST = 400
 HTTP_STATUS_UNAUTHORIZED = 401
 HTTP_STATUS_FORBIDDEN = 403
-HTTP_STATUS_NOT_FOUND = 404
 HTTP_STATUS_SERVER_ERROR = 500
 
 MESSAGE_INVALID_PHONE_NUMBER = 'Please enter a valid phone number.'
-MESSAGE_NOT_REGISTERED = "This number isn't registered with MathPracs. Please check the number or contact us."
 MESSAGE_UNABLE_TO_LOG_IN = 'Unable to log in. Please contact MathPracs.'
 MESSAGE_CODE_DID_NOT_WORK = "That code didn't work. Please try again or request a new code."
 MESSAGE_UNKNOWN_ERROR = 'Something went wrong. Please try again later.'

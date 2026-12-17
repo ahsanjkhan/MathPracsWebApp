@@ -1,5 +1,7 @@
 import json
 import os
+import time
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Union
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
 
@@ -101,6 +103,13 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
             emit_metric("APIFailure", "TwilioVerificationSendFailed")
             raise
 
+        try:
+            record_code_sent(login_attempts_table, ddb_phone_number)
+        except Exception as e:
+            print(f"Failed to record that a login code was sent: {e}")
+            emit_metric("LoginAttemptsDDB", "RecordCodeSentException")
+            raise
+
         print("Login code sent")
         display_phone_number = phonenumbers.format_number(parsed_phone_number, phonenumbers.PhoneNumberFormat.INTERNATIONAL)
         return build_response(HTTP_STATUS_OK, MESSAGE_CODE_SENT.format(phone_number=display_phone_number))
@@ -159,8 +168,33 @@ def send_verification_code(twilio_client: Client, verify_service_sid: str, rate_
 
 
 def is_phone_number_locked(login_attempts_table, phone_number: str) -> bool:
-    response = login_attempts_table.get_item(Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number})
-    return int(response.get('Item', {}).get(DYNAMODB_KEY_FAILED_ATTEMPTS, 0)) >= MAX_FAILED_LOGIN_ATTEMPTS
+    item = login_attempts_table.get_item(Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number}).get('Item', {})
+    if int(item.get(DYNAMODB_KEY_FAILED_ATTEMPTS, 0)) < MAX_FAILED_LOGIN_ATTEMPTS:
+        return False
+    if is_lock_active(item.get(DYNAMODB_KEY_LOCKED_AT)):
+        return True
+    login_attempts_table.delete_item(Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number})
+    print("Cleared an expired lock")
+    return False
+
+
+def is_lock_active(locked_at: Optional[str]) -> bool:
+    if locked_at is None:
+        return True
+    try:
+        locked_time = datetime.fromisoformat(locked_at)
+    except (TypeError, ValueError):
+        return True
+    return datetime.now(timezone.utc) - locked_time < timedelta(seconds=LOCK_DURATION_SECONDS)
+
+
+def record_code_sent(login_attempts_table, phone_number: str) -> None:
+    now = int(time.time())
+    login_attempts_table.update_item(
+        Key={DYNAMODB_KEY_PHONE_NUMBER: phone_number},
+        UpdateExpression=f'SET {DYNAMODB_KEY_CODE_SENT_AT} = :now, {DYNAMODB_KEY_EXPIRES_AT} = :expires_at',
+        ExpressionAttributeValues={':now': now, ':expires_at': now + LOCK_DURATION_SECONDS}
+    )
 
 
 def scan_all_items_from_db(table) -> List[Dict]:
