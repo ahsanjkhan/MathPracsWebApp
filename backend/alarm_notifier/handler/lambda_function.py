@@ -24,14 +24,14 @@ def lambda_handler(event, context):
         alarm_name = message.get('AlarmName', 'Unknown')
         timestamp = message.get('StateChangeTime', '')
 
-        logs_url = build_logs_url(timestamp)
         alarm_url = build_alarm_url(alarm_name)
+        logs_lines = "\n".join(f"📋 {label} Logs: {build_logs_url(log_group, timestamp)}" for label, log_group in LOG_GROUPS)
 
         notification = (
             f"🚨 **WebApp Alarm: {alarm_name}**\n"
             f"Time: {timestamp}\n\n"
             f"🔍 Alarm: {alarm_url}\n"
-            f"📋 Logs: {logs_url}"
+            f"{logs_lines}"
         )
 
         send_discord_message(bot_token, channel_id, notification)
@@ -59,7 +59,7 @@ def build_alarm_url(alarm_name: str) -> str:
     )
 
 
-def build_logs_url(timestamp_str: str) -> str:
+def build_logs_url(log_group: str, timestamp_str: str) -> str:
     try:
         ts = datetime.fromisoformat(timestamp_str.replace('+0000', '+00:00'))
     except (ValueError, AttributeError):
@@ -68,7 +68,7 @@ def build_logs_url(timestamp_str: str) -> str:
     start_ms = int((ts - timedelta(minutes=2)).timestamp() * 1000)
     end_ms = int((ts + timedelta(minutes=2)).timestamp() * 1000)
 
-    encoded_log_group = quote(LOG_GROUP, safe='')
+    encoded_log_group = quote(log_group, safe='')
     return (
         f"https://console.aws.amazon.com/cloudwatch/home?region={REGION}"
         f"#logsV2:log-groups/log-group/{encoded_log_group}"

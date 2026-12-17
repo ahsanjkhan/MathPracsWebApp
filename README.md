@@ -33,7 +33,7 @@ The `backend/` folder contains the AWS Lambda Functions:
 `send_login_code` reads the Cloudflare Turnstile secret key from the `mathpracs-web-app-turnstile-credentials` secret (see the MathPracsWebAppCDK README for setup).
 
 `verify_login_code`, `refresh_login` and `logout` read the Cognito App Client secret from AWS Secrets Manager and reuse it for up to 1 hour.
-8. `alarm_notifier` - Posts AWS CloudWatch alarm notifications (from AWS SNS) to the `#web-app` Discord channel.
+8. `alarm_notifier` - Posts AWS CloudWatch alarm notifications (from AWS SNS) to the `#web-app` Discord channel, each with a link to the alarm and a logs link (2 minutes either side of the alarm) for every Lambda that emits metrics, since several of them emit the same metrics.
 
 To run the frontend locally (layout only: login works on the deployed stages, since the API is only reachable on the stage's own domain under `/api/` and `config.json` only exists there):
 ```bash
@@ -44,7 +44,7 @@ npm run dev
 
 ### Running The Unit Tests (Required Before Every Pull Request)
 
-Run the unit tests locally and make sure they pass before raising a Pull Request. The CodePipeline in MathPracsWebAppCDK also runs them before deploying, and stops without deploying to Beta or Prod if any fail. The backend tests use pytest, with moto standing in for DynamoDB and CloudWatch and the Twilio, Cloudflare and Cognito calls replaced by test doubles, so they never touch AWS or send a text. Each Lambda with tests has a `tests/` folder and runs on its own (currently `students_api`, `send_login_code` and `verify_login_code`):
+Run the unit tests locally and make sure they pass before raising a Pull Request. The CodePipeline in MathPracsWebAppCDK also runs them before deploying, and stops without deploying to Beta or Prod if any fail. The backend tests use pytest, with moto standing in for DynamoDB and CloudWatch and the Twilio, Cloudflare and Cognito calls replaced by test doubles, so they never touch AWS or send a text. Every Lambda has a `tests/` folder and runs on its own (`students_api`, `send_login_code`, `verify_login_code`, `refresh_login`, `logout`, `auth_challenge`, `verify_service_setup` and `alarm_notifier`):
 ```bash
 cd backend/students_api
 python3 -m venv .venv && source .venv/bin/activate
