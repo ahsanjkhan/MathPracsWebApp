@@ -1,6 +1,7 @@
 export const CONFIG_FILE_PATH = '/config.json';
 export const API_BASE_PATH = '/api/';
 export const LOGGED_IN_STORAGE_KEY = 'mathpracs.loggedIn';
+export const LOGGED_IN_STORAGE_VALUE = 'true';
 export const LEGACY_AUTH_STORAGE_KEY = 'mathpracs.auth';
 export const LOGO_SIMPLE_PATH = '/logo-simple.png';
 export const LOGO_DETAILED_PATH = '/logo-detailed.jpg';

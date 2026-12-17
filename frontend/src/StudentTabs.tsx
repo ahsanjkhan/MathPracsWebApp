@@ -17,6 +17,7 @@ import SessionRow from './SessionRow';
 import { UpcomingSession } from './StudentSection';
 
 export interface UpcomingSessionsResponse {
+  phoneNumber: string;
   timezone: string | null;
   docUrl: string | null;
   sessions: UpcomingSession[];

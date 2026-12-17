@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppShell, Center, Container, Loader } from '@mantine/core';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { clearLoggedIn, getLoggedInPhoneNumber, isLoggedIn, logout, markLoggedIn } from './auth';
+import { clearLoggedIn, isLoggedIn, logout, markLoggedIn } from './auth';
 import { AppConfig, loadConfig } from './config';
 import { MESSAGE_UNKNOWN_ERROR, NAVBAR_HEIGHT, ROUTE_HOME, ROUTE_LOGIN, ROUTE_STUDENT, ROUTE_STUDENT_TAB } from './constants';
 import HomePage from './HomePage';
@@ -12,7 +12,7 @@ import StudentPage from './StudentPage';
 export default function App() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [loggedIn, setLoggedIn] = useState(isLoggedIn);
-  const [phoneNumber, setPhoneNumber] = useState(getLoggedInPhoneNumber);
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -29,13 +29,12 @@ export default function App() {
   }, []);
 
   const handleLoggedIn = useCallback((loggedInPhoneNumber: string) => {
-    markLoggedIn(loggedInPhoneNumber);
+    markLoggedIn();
     setPhoneNumber(loggedInPhoneNumber);
     setLoggedIn(true);
   }, []);
 
   const handlePhoneNumberLoaded = useCallback((loadedPhoneNumber: string) => {
-    markLoggedIn(loadedPhoneNumber);
     setPhoneNumber(loadedPhoneNumber);
   }, []);
 
@@ -66,11 +65,11 @@ export default function App() {
         />
         <Route
           path={ROUTE_STUDENT_TAB}
-          element={loggedIn ? <StudentPage onLoggedOut={handleLoggedOut} /> : <Navigate to={ROUTE_LOGIN} replace />}
+          element={loggedIn ? <StudentPage onLoggedOut={handleLoggedOut} onPhoneNumberLoaded={handlePhoneNumberLoaded} /> : <Navigate to={ROUTE_LOGIN} replace />}
         />
         <Route
           path={ROUTE_STUDENT}
-          element={loggedIn ? <StudentPage onLoggedOut={handleLoggedOut} /> : <Navigate to={ROUTE_LOGIN} replace />}
+          element={loggedIn ? <StudentPage onLoggedOut={handleLoggedOut} onPhoneNumberLoaded={handlePhoneNumberLoaded} /> : <Navigate to={ROUTE_LOGIN} replace />}
         />
         <Route path="*" element={<Navigate to={ROUTE_HOME} replace />} />
       </Routes>
