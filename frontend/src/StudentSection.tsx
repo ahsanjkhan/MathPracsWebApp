@@ -1,7 +1,7 @@
-import { Button, Card, Divider, Group, Stack, Text, Title } from '@mantine/core';
-import { IconChevronRight, IconFileText } from '@tabler/icons-react';
+import { ActionIcon, Button, Card, Divider, Group, Popover, Stack, Text, Title } from '@mantine/core';
+import { IconChevronRight, IconFileText, IconInfoCircle } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
-import { ICON_SIZE_SMALL, STUDENT_TAB_UPCOMING } from './constants';
+import { BALANCE_INFO_POPOVER_WIDTH, ICON_SIZE_SMALL, MESSAGE_PAYMENTS_UPDATE_NOTE, STUDENT_TAB_UPCOMING } from './constants';
 import { formatBalance } from './format';
 import SessionRow from './SessionRow';
 
@@ -28,9 +28,21 @@ export default function StudentSection({ student }: { student: StudentSummary })
       <Stack gap="sm">
         <Group justify="space-between" align="baseline">
           <Title order={3}>{student.studentName}</Title>
-          <Text size="sm" c="dimmed">
-            Balance: {formatBalance(student.balance)}
-          </Text>
+          <Group gap={4} wrap="nowrap">
+            <Text size="sm" c="dimmed">
+              Balance: {formatBalance(student.balance)}
+            </Text>
+            <Popover width={BALANCE_INFO_POPOVER_WIDTH} position="bottom-end" withArrow shadow="md">
+              <Popover.Target>
+                <ActionIcon variant="subtle" color="gray" size="sm" aria-label="About your balance">
+                  <IconInfoCircle size={ICON_SIZE_SMALL} />
+                </ActionIcon>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <Text size="sm">{MESSAGE_PAYMENTS_UPDATE_NOTE}</Text>
+              </Popover.Dropdown>
+            </Popover>
+          </Group>
         </Group>
         <Text size="sm" c="dimmed">
           Next sessions

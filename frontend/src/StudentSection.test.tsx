@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import StudentSection, { StudentSummary } from './StudentSection';
 import { MemoryRouter } from 'react-router-dom';
@@ -36,6 +36,15 @@ describe('StudentSection', () => {
     renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, balance: 0 }} /></MemoryRouter>);
 
     expect(screen.getByText('Balance: $0.00')).toBeInTheDocument();
+  });
+
+  it('explains when charges and payments appear when the balance info icon is tapped', async () => {
+    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+
+    const note = "Charges are added every Sunday for the previous week. Payments appear once we've received them.";
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'About your balance' }));
+    expect(await screen.findByText(note)).toBeInTheDocument();
   });
 
   it('says there are no upcoming sessions when there are none', () => {
