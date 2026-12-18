@@ -46,3 +46,4 @@ export const MESSAGE_PAYMENTS_UPDATE_NOTE = "Charges are added every Sunday for 
 
 export const ICON_SIZE_SMALL = 14;
 export const ICON_SIZE = 18;
+export const BALANCE_INFO_POPOVER_WIDTH = 240;
