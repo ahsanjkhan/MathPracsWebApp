@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Box, Center, Divider, Group, Loader, Paper, Stack, Text } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { ENTRY_TYPE_CHARGE, ICON_SIZE_SMALL, MESSAGE_PAYMENTS_UPDATE_NOTE, MESSAGE_UNKNOWN_ERROR, SESSION_KIND_DEMO, SESSION_KIND_NO_SHOW } from './constants';
+import MakePaymentButton from './MakePaymentButton';
 import {
   formatBalance,
   formatCurrency,
@@ -46,6 +47,7 @@ export interface PaymentEntry {
 export interface PaymentsResponse {
   timezone: string;
   balance: number;
+  paymentDocUrl: string | null;
   entries: PaymentEntry[];
 }
 
@@ -155,6 +157,11 @@ function PaymentsList({ data }: { data: PaymentsResponse }) {
         <Text size="xl" fw={600}>
           {formatBalance(data.balance)}
         </Text>
+        {data.paymentDocUrl && (
+          <Box mt="xs">
+            <MakePaymentButton paymentDocUrl={data.paymentDocUrl} />
+          </Box>
+        )}
       </Paper>
       <Text size="xs" c="dimmed">
         <IconInfoCircle size={ICON_SIZE_SMALL} /> {MESSAGE_PAYMENTS_UPDATE_NOTE}

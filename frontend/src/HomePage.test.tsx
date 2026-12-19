@@ -13,8 +13,8 @@ describe('HomePage', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(200, {
       phoneNumber: '+15555550100',
       students: [
-        { studentName: 'Isaac SAT', balance: 120, timezone: 'America/Chicago', docUrl: null, upcomingSessions: [] },
-        { studentName: 'Maya', balance: 0, timezone: 'America/New_York', docUrl: null, upcomingSessions: [] },
+        { studentName: 'Isaac SAT', balance: 120, timezone: 'America/Chicago', docUrl: null, paymentDocUrl: null, upcomingSessions: [] },
+        { studentName: 'Maya', balance: 0, timezone: 'America/New_York', docUrl: null, paymentDocUrl: null, upcomingSessions: [] },
       ],
     }));
 

@@ -41,6 +41,9 @@ export const HTTP_STATUS_NOT_FOUND = 404;
 export const LOCALE = 'en-US';
 export const CURRENCY = 'USD';
 
+export const LABEL_DOC_LINK = 'Meeting Info & Homework Uploads';
+export const LABEL_MAKE_PAYMENT = 'Make payment';
+
 export const MESSAGE_UNKNOWN_ERROR = 'Something went wrong. Please try again later.';
 export const MESSAGE_PAYMENTS_UPDATE_NOTE = "Charges are added every Sunday for the previous week. Payments appear once we've received them.";
 

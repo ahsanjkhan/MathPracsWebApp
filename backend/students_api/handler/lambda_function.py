@@ -16,6 +16,7 @@ from .constants import *
 METRICS_NAMESPACE = "MathPracs/WebApp"
 cloudwatch_client = boto3.client('cloudwatch')
 dynamodb_client = boto3.client(AWS_SERVICE_DYNAMODB)
+ssm_client = boto3.client(AWS_SERVICE_SSM)
 dynamodb_deserializer = TypeDeserializer()
 student_reads_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_STUDENT_READS)
 
@@ -55,8 +56,9 @@ def lambda_handler(event: Dict[str, Union[str, int, float, bool, None]], context
 def list_students() -> Dict[str, List[Dict[str, Union[str, float, None, List[Dict[str, Union[str, bool]]]]]]]:
     username = get_username()
     linked_students = get_linked_students(username)
+    payment_doc_urls = get_payment_doc_urls({student_metadata.get(DYNAMODB_KEY_PAYMENT_COLLECTED_BY) for student_metadata in linked_students})
 
-    students = [student for student in student_reads_executor.map(build_student_summary, linked_students) if student]
+    students = [student for student in student_reads_executor.map(lambda student_metadata: build_student_summary(student_metadata, payment_doc_urls), linked_students) if student]
     attach_tutor_names([session for student in students for session in student[RESPONSE_KEY_UPCOMING_SESSIONS]])
     print(f"Listed {len(students)} student(s)")
     return {RESPONSE_KEY_PHONE_NUMBER: f'+{username}', RESPONSE_KEY_STUDENTS: sorted(students, key=student_sort_key)}
@@ -157,6 +159,7 @@ def list_payments(student_name: str) -> Dict[str, Union[str, float, List[Dict[st
     return {
         RESPONSE_KEY_TIMEZONE: student_metadata.get(DYNAMODB_KEY_STUDENT_TIMEZONE) or BILLING_TIMEZONE,
         RESPONSE_KEY_BALANCE: float(student.get(DYNAMODB_KEY_BALANCE, 0)),
+        RESPONSE_KEY_PAYMENT_DOC_URL: get_payment_doc_url(student_metadata.get(DYNAMODB_KEY_PAYMENT_COLLECTED_BY)),
         RESPONSE_KEY_ENTRIES: entries,
     }
 
@@ -177,7 +180,7 @@ def get_billed_week_range(charge_timestamp: str) -> tuple:
     return week_start.isoformat(), week_end.isoformat()
 
 
-def build_student_summary(student_metadata: Dict) -> Optional[Dict[str, Union[str, float, None, List[Dict[str, Union[str, bool]]]]]]:
+def build_student_summary(student_metadata: Dict, payment_doc_urls: Dict[str, Optional[str]]) -> Optional[Dict[str, Union[str, float, None, List[Dict[str, Union[str, bool]]]]]]:
     student_name = student_metadata[DYNAMODB_KEY_STUDENT_NAME]
     student = get_student(student_name)
     if not student:
@@ -190,6 +193,7 @@ def build_student_summary(student_metadata: Dict) -> Optional[Dict[str, Union[st
         RESPONSE_KEY_BALANCE: float(student.get(DYNAMODB_KEY_BALANCE, 0)),
         RESPONSE_KEY_TIMEZONE: student_timezone,
         RESPONSE_KEY_DOC_URL: get_doc_url(student),
+        RESPONSE_KEY_PAYMENT_DOC_URL: payment_doc_urls.get(student_metadata.get(DYNAMODB_KEY_PAYMENT_COLLECTED_BY)),
         RESPONSE_KEY_UPCOMING_SESSIONS: get_upcoming_sessions(student_name, student_timezone, student, STUDENT_LIST_UPCOMING_SESSIONS_LIMIT),
     }
 
@@ -297,6 +301,28 @@ def get_doc_url(student: Optional[Dict]) -> Optional[str]:
     doc_url = (student or {}).get(DYNAMODB_KEY_DOC_URL)
     if isinstance(doc_url, str) and doc_url.startswith(GOOGLE_DOC_URL_PREFIX):
         return doc_url
+    return None
+
+
+def get_payment_doc_urls(collectors: set) -> Dict[str, Optional[str]]:
+    return {collector: get_payment_doc_url(collector) for collector in collectors if collector}
+
+
+def get_payment_doc_url(collector: Optional[str]) -> Optional[str]:
+    if not isinstance(collector, str) or not collector:
+        return None
+    try:
+        doc_url = ssm_client.get_parameter(Name=f"{os.environ.get(ENV_PAYMENT_DOC_URL_PARAMETER_PREFIX)}{collector}")['Parameter']['Value']
+    except ssm_client.exceptions.ParameterNotFound:
+        print(f"No payment doc parameter for collector {collector}")
+        return None
+    except Exception as e:
+        print(f"Failed to read payment doc parameter: {e}")
+        emit_metric("PaymentDocSSM", "GetParameterException")
+        return None
+    if doc_url.startswith(GOOGLE_DOC_URL_PREFIX):
+        return doc_url
+    print(f"Payment doc parameter for collector {collector} is not a Google Doc link")
     return None
 
 
