@@ -35,6 +35,8 @@ The `backend/` folder contains the AWS Lambda Functions:
 `verify_login_code`, `refresh_login` and `logout` read the Cognito App Client secret from AWS Secrets Manager and reuse it for up to 1 hour.
 8. `alarm_notifier` - Posts AWS CloudWatch alarm notifications (from AWS SNS) to the `#web-app` Discord channel, each with a link to the alarm and a logs link (2 minutes either side of the alarm) for every Lambda that emits metrics, since several of them emit the same metrics.
 
+The `scripts/` folder has `get_google_refresh_token.py`, which gets the Google refresh token (Google Calendar events access only) stored in the `mathpracs-web-app-google-credentials` secret. It has its own pinned dependencies in `scripts/requirements.in` and `scripts/requirements.txt`. See the MathPracsWebAppCDK README for when and how to run it.
+
 To run the frontend locally (layout only: login works on the deployed stages, since the API is only reachable on the stage's own domain under `/api/` and `config.json` only exists there):
 ```bash
 cd frontend
