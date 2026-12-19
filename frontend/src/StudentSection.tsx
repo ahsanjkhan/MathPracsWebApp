@@ -1,8 +1,9 @@
 import { ActionIcon, Button, Card, Divider, Group, Popover, Stack, Text, Title } from '@mantine/core';
 import { IconChevronRight, IconFileText, IconInfoCircle } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
-import { BALANCE_INFO_POPOVER_WIDTH, ICON_SIZE_SMALL, MESSAGE_PAYMENTS_UPDATE_NOTE, STUDENT_TAB_UPCOMING } from './constants';
+import { BALANCE_INFO_POPOVER_WIDTH, ICON_SIZE_SMALL, LABEL_DOC_LINK, MESSAGE_PAYMENTS_UPDATE_NOTE, STUDENT_TAB_UPCOMING } from './constants';
 import { formatBalance } from './format';
+import MakePaymentButton from './MakePaymentButton';
 import SessionRow from './SessionRow';
 
 export interface UpcomingSession {
@@ -17,6 +18,7 @@ export interface StudentSummary {
   balance: number;
   timezone: string | null;
   docUrl: string | null;
+  paymentDocUrl: string | null;
   upcomingSessions: UpcomingSession[];
 }
 
@@ -74,6 +76,7 @@ export default function StudentSection({ student }: { student: StudentSummary })
           >
             View details
           </Button>
+          {student.paymentDocUrl && <MakePaymentButton paymentDocUrl={student.paymentDocUrl} />}
           {student.docUrl && (
             <Button
               component="a"
@@ -84,7 +87,7 @@ export default function StudentSection({ student }: { student: StudentSummary })
               fullWidth
               leftSection={<IconFileText size={ICON_SIZE_SMALL} />}
             >
-              Google Doc
+              {LABEL_DOC_LINK}
             </Button>
           )}
         </Stack>

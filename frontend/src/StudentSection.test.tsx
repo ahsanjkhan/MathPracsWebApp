@@ -9,6 +9,7 @@ const student: StudentSummary = {
   balance: 120,
   timezone: 'America/Chicago',
   docUrl: 'https://docs.google.com/document/d/isaac-doc/edit',
+  paymentDocUrl: 'https://docs.google.com/document/d/ahsan-payments/edit',
   upcomingSessions: [
     { utcStart: '2026-12-16T00:00:00+00:00', utcEnd: '2026-12-16T01:00:00+00:00', isDemo: false, tutorName: 'Ibrahim' },
     { utcStart: '2026-12-17T00:00:00+00:00', utcEnd: '2026-12-17T01:00:00+00:00', isDemo: true, tutorName: null },
@@ -85,7 +86,7 @@ describe('StudentSection', () => {
   it('opens the student\'s Google Doc in a new tab', () => {
     renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
 
-    const docLink = screen.getByText('Google Doc').closest('a');
+    const docLink = screen.getByText('Meeting Info & Homework Uploads').closest('a');
     expect(docLink).toHaveAttribute('href', 'https://docs.google.com/document/d/isaac-doc/edit');
     expect(docLink).toHaveAttribute('target', '_blank');
     expect(docLink).toHaveAttribute('rel', 'noopener noreferrer');
@@ -94,6 +95,21 @@ describe('StudentSection', () => {
   it('shows no Google Doc button when the student has no doc', () => {
     renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, docUrl: null }} /></MemoryRouter>);
 
-    expect(screen.queryByText('Google Doc')).not.toBeInTheDocument();
+    expect(screen.queryByText('Meeting Info & Homework Uploads')).not.toBeInTheDocument();
+  });
+
+  it('opens the payment collector\'s doc in a new tab with Make payment', () => {
+    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+
+    const paymentLink = screen.getByText('Make payment').closest('a');
+    expect(paymentLink).toHaveAttribute('href', 'https://docs.google.com/document/d/ahsan-payments/edit');
+    expect(paymentLink).toHaveAttribute('target', '_blank');
+    expect(paymentLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('shows no Make payment button when there is no payment doc', () => {
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, paymentDocUrl: null }} /></MemoryRouter>);
+
+    expect(screen.queryByText('Make payment')).not.toBeInTheDocument();
   });
 });

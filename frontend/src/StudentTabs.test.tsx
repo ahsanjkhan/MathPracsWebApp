@@ -50,6 +50,7 @@ describe('PaymentsTab', () => {
   const payments = {
     timezone: 'America/Chicago',
     balance: 120,
+    paymentDocUrl: 'https://docs.google.com/document/d/ahsan-payments/edit',
     entries: [
       { type: 'charge', amount: 90, weekStart: '2026-12-06', weekEnd: '2026-12-12' },
       { type: 'payment', amount: 120, timestamp: '2026-12-09T15:30:00+00:00' },
@@ -79,5 +80,18 @@ describe('PaymentsTab', () => {
     expect(screen.getByText('Payment received')).toBeInTheDocument();
     expect(screen.getByText('Wed, Dec 9')).toBeInTheDocument();
     expect(screen.getByText('−$120.00')).toBeInTheDocument();
+  });
+  it('opens the payment collector\'s doc in a new tab with Make payment', () => {
+    renderWithMantine(<PaymentsTab data={payments} loadFailed={false} />);
+
+    const paymentLink = screen.getByText('Make payment').closest('a');
+    expect(paymentLink).toHaveAttribute('href', 'https://docs.google.com/document/d/ahsan-payments/edit');
+    expect(paymentLink).toHaveAttribute('target', '_blank');
+  });
+
+  it('shows no Make payment button when there is no payment doc', () => {
+    renderWithMantine(<PaymentsTab data={{ ...payments, paymentDocUrl: null }} loadFailed={false} />);
+
+    expect(screen.queryByText('Make payment')).not.toBeInTheDocument();
   });
 });

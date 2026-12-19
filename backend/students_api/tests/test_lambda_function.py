@@ -10,6 +10,8 @@ from moto import mock_aws
 PHONE_NUMBER = '15555550123'
 OTHER_PHONE_NUMBER = '15555550100'
 FRONTEND_ORIGIN = 'https://app.mathpracs.com'
+PAYMENT_DOC_URL_PARAMETER_PREFIX = '/mathpracs/payment-doc-url/'
+AHSAN_PAYMENT_DOC_URL = 'https://docs.google.com/document/d/ahsan-payments/edit'
 INDEX_NAME = 'summary-utcStart-index'
 
 
@@ -35,6 +37,7 @@ def lambda_function(monkeypatch):
     monkeypatch.setenv('TUTORS_TABLE_NAME', 'TutorsV2')
     monkeypatch.setenv('TRANSACTIONS_TABLE_NAME', 'Transactions')
     monkeypatch.setenv('SESSIONS_SUMMARY_UTC_START_INDEX_NAME', INDEX_NAME)
+    monkeypatch.setenv('PAYMENT_DOC_URL_PARAMETER_PREFIX', PAYMENT_DOC_URL_PARAMETER_PREFIX)
 
     with mock_aws():
         dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
@@ -90,8 +93,12 @@ def lambda_function(monkeypatch):
 
         tutors_table.put_item(Item={'tutorId': 'tutor-1', 'tutorName': 'Ibrahim', 'displayName': 'Ibrahim Tutoring Schedule', 'balance': 500})
 
-        metadata_table.put_item(Item={'studentName': 'Isaac SAT', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': False}}})
-        metadata_table.put_item(Item={'studentName': 'Maya', 'studentTimezone': 'America/New_York', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
+        ssm = boto3.client('ssm', region_name='us-east-1')
+        ssm.put_parameter(Name=f'{PAYMENT_DOC_URL_PARAMETER_PREFIX}ahsan', Value=AHSAN_PAYMENT_DOC_URL, Type='String')
+        ssm.put_parameter(Name=f'{PAYMENT_DOC_URL_PARAMETER_PREFIX}muaz', Value='https://example.com/pay-muaz', Type='String')
+
+        metadata_table.put_item(Item={'studentName': 'Isaac SAT', 'studentTimezone': 'America/Chicago', 'paymentCollectedBy': 'ahsan', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': False}}})
+        metadata_table.put_item(Item={'studentName': 'Maya', 'studentTimezone': 'America/New_York', 'paymentCollectedBy': 'muaz', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
         metadata_table.put_item(Item={'studentName': 'No Timezone', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
         metadata_table.put_item(Item={'studentName': 'Not In Students', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
         metadata_table.put_item(Item={'studentName': 'Other Kid', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {OTHER_PHONE_NUMBER: {'sessionReminders': True}}})
@@ -363,7 +370,7 @@ def test_payments_fall_back_to_the_billing_timezone_when_the_student_has_none(la
     status, body = call(lambda_function, payments_event('No Timezone'))
 
     assert status == 200
-    assert body == {'timezone': 'America/Chicago', 'balance': 50, 'entries': []}
+    assert body == {'timezone': 'America/Chicago', 'balance': 50, 'paymentDocUrl': None, 'entries': []}
 
 
 def test_payments_never_read_or_return_who_collected_a_payment(lambda_function):
@@ -390,3 +397,71 @@ def test_upcoming_sessions_include_the_students_google_doc_link_and_the_logged_i
     assert status == 200
     assert body['docUrl'] == 'https://docs.google.com/document/d/isaac-doc/edit'
     assert body['phoneNumber'] == f'+{PHONE_NUMBER}'
+
+
+def test_list_students_returns_each_collectors_payment_doc_only_when_it_is_a_google_doc(lambda_function):
+    status, body = call(lambda_function, students_event())
+
+    assert status == 200
+    students = {student['studentName']: student for student in body['students']}
+    assert students['Isaac SAT']['paymentDocUrl'] == AHSAN_PAYMENT_DOC_URL
+    assert students['Maya']['paymentDocUrl'] is None
+    assert students['No Timezone']['paymentDocUrl'] is None
+
+
+def test_list_students_reads_each_collectors_parameter_once(lambda_function):
+    boto3.resource('dynamodb', region_name='us-east-1').Table('StudentsMetadataV2').update_item(
+        Key={'studentName': 'Maya'}, UpdateExpression='SET paymentCollectedBy = :collector', ExpressionAttributeValues={':collector': 'ahsan'}
+    )
+    requested_names = []
+    original_get_parameter = lambda_function.ssm_client.get_parameter
+
+    def recording_get_parameter(**kwargs):
+        requested_names.append(kwargs['Name'])
+        return original_get_parameter(**kwargs)
+
+    lambda_function.ssm_client.get_parameter = recording_get_parameter
+    status, body = call(lambda_function, students_event())
+
+    assert status == 200
+    assert requested_names == [f'{PAYMENT_DOC_URL_PARAMETER_PREFIX}ahsan']
+    assert all(student['paymentDocUrl'] == AHSAN_PAYMENT_DOC_URL for student in body['students'] if student['studentName'] in ('Isaac SAT', 'Maya'))
+
+
+def test_payments_include_the_collectors_payment_doc(lambda_function):
+    status, body = call(lambda_function, payments_event('Isaac SAT'))
+
+    assert status == 200
+    assert body['paymentDocUrl'] == AHSAN_PAYMENT_DOC_URL
+
+
+def test_payment_doc_is_none_when_the_collector_has_no_parameter(lambda_function):
+    boto3.resource('dynamodb', region_name='us-east-1').Table('StudentsMetadataV2').update_item(
+        Key={'studentName': 'Isaac SAT'}, UpdateExpression='SET paymentCollectedBy = :collector', ExpressionAttributeValues={':collector': 'nobody'}
+    )
+    emitted = []
+    lambda_function.emit_metric = lambda metric_name, reason: emitted.append((metric_name, reason))
+
+    status, body = call(lambda_function, payments_event('Isaac SAT'))
+
+    assert status == 200
+    assert body['paymentDocUrl'] is None
+    assert emitted == []
+
+
+def test_payment_doc_read_failure_hides_the_link_and_emits_a_metric(lambda_function):
+    def failing_get_parameter(**kwargs):
+        raise RuntimeError('SSM is down')
+
+    lambda_function.ssm_client.get_parameter = failing_get_parameter
+    emitted = []
+    lambda_function.emit_metric = lambda metric_name, reason: emitted.append((metric_name, reason))
+
+    students_status, students_body = call(lambda_function, students_event())
+    payments_status, payments_body = call(lambda_function, payments_event('Isaac SAT'))
+
+    assert students_status == 200
+    assert all(student['paymentDocUrl'] is None for student in students_body['students'])
+    assert payments_status == 200
+    assert payments_body['paymentDocUrl'] is None
+    assert ('PaymentDocSSM', 'GetParameterException') in emitted

@@ -8,6 +8,7 @@ import {
   API_PATH_STUDENTS,
   API_PATH_UPCOMING_SESSIONS,
   ICON_SIZE_SMALL,
+  LABEL_DOC_LINK,
   MESSAGE_UNKNOWN_ERROR,
   ROUTE_HOME,
   STUDENT_TAB_HISTORY,
@@ -96,7 +97,7 @@ export default function StudentPage({ onLoggedOut, onPhoneNumberLoaded }: { onLo
         <Title order={2}>{studentName}</Title>
         {upcoming.data.docUrl && (
           <Anchor href={upcoming.data.docUrl} target="_blank" rel="noopener noreferrer" size="sm">
-            <IconFileText size={ICON_SIZE_SMALL} /> Open Google Doc
+            <IconFileText size={ICON_SIZE_SMALL} /> {LABEL_DOC_LINK}
           </Anchor>
         )}
         <Tabs value={tab} onChange={(value) => value && navigate(`/students/${encodeURIComponent(studentName)}/${value}`)}>
