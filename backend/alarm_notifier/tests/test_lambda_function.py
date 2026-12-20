@@ -79,6 +79,7 @@ def test_every_alarm_links_the_logs_of_each_lambda_that_emits_metrics(lambda_fun
         ('Logout', 'logout'),
         ('Auth Challenge', 'auth-challenge'),
         ('Students API', 'students-api'),
+        ('Cancel Session', 'cancel-session'),
         ('Verify Service Setup', 'verify-service-setup'),
     ]:
         assert f'📋 {label} Logs: https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#logsV2:log-groups/log-group/%2Faws%2Flambda%2Fmathpracs-web-app-{function_name}/log-events?' in content

@@ -11,6 +11,7 @@ LOG_GROUPS = [
     ("Logout", "/aws/lambda/mathpracs-web-app-logout"),
     ("Auth Challenge", "/aws/lambda/mathpracs-web-app-auth-challenge"),
     ("Students API", "/aws/lambda/mathpracs-web-app-students-api"),
+    ("Cancel Session", "/aws/lambda/mathpracs-web-app-cancel-session"),
     ("Verify Service Setup", "/aws/lambda/mathpracs-web-app-verify-service-setup"),
 ]
 REGION = "us-east-1"
