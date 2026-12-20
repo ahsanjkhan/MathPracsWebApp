@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import boto3
 import httpx
+import humanize
 from aws_lambda_powertools.event_handler import APIGatewayRestResolver, Response, content_types
 from aws_lambda_powertools.event_handler.exceptions import BadRequestError, NotFoundError, UnauthorizedError
 from aws_lambda_typing import context as lambda_context
@@ -439,9 +440,7 @@ def format_tutor_date_time(local_time: datetime) -> str:
 
 
 def format_parent_date(local_time: datetime) -> str:
-    day = local_time.day
-    suffix = ORDINAL_DEFAULT_SUFFIX if day % 100 in ORDINAL_TEENS else ORDINAL_SUFFIXES.get(day % 10, ORDINAL_DEFAULT_SUFFIX)
-    return PARENT_DATE_FORMAT.format(month=local_time.strftime(PARENT_MONTH_FORMAT), day=day, suffix=suffix, year=local_time.year)
+    return PARENT_DATE_FORMAT.format(month=local_time.strftime(PARENT_MONTH_FORMAT), day=humanize.ordinal(local_time.day), year=local_time.year)
 
 
 def courtesy_remaining_line(courtesy_number: int) -> str:

@@ -83,10 +83,7 @@ SESSION_REMINDERS_TIMEZONE_FORMAT = '%Z'
 TUTOR_DATE_TIME_FORMAT = '{date} @ {time}'
 
 PARENT_MONTH_FORMAT = '%B'
-PARENT_DATE_FORMAT = '{month} {day}{suffix} {year}'
-ORDINAL_SUFFIXES = {1: 'st', 2: 'nd', 3: 'rd'}
-ORDINAL_DEFAULT_SUFFIX = 'th'
-ORDINAL_TEENS = range(11, 14)
+PARENT_DATE_FORMAT = '{month} {day} {year}'
 PARENT_SESSION_FORMAT = '{summary} session with MathPracs on {date} from {start} to {end} {timezone}'
 PARENT_TEXT = 'Your {session} has been cancelled.\n\n{detail}\n\nVisit https://mathpracs.com/terms-of-service to learn more.'
 PARENT_DETAIL_FREE = 'There is no charge for this cancellation.'
