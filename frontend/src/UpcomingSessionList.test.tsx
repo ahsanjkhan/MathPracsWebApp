@@ -133,6 +133,16 @@ describe('UpcomingSessionList', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 
+  it('shows the generic error with only Close when a 404 has no message', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(404, {}));
+    renderList();
+
+    await openAndConfirm();
+
+    expect(await screen.findByText('Something went wrong. Please try again later.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+  });
+
   it('keeps both buttons and shows a generic error when the cancel fails', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(500, { message: 'Something went wrong. Please try again later.' }));
     renderList();
@@ -156,6 +166,21 @@ describe('UpcomingSessionList', () => {
 
     await waitFor(() => expect(onLoggedOut).toHaveBeenCalled());
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/students/Isaac%20SAT/sessions/far_20261221T000000Z/cancel', '/api/login/refresh']);
+  });
+
+  it('cannot be closed while the cancel is being sent', async () => {
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await screen.findByRole('button', { name: 'Cancel session' });
+    expect(document.querySelector('.mantine-Modal-close')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel session' }));
+
+    await waitFor(() => expect(document.querySelector('.mantine-Modal-close')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Keep session' })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('keeps the session when Keep session is tapped', async () => {

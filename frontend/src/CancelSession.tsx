@@ -95,10 +95,10 @@ export default function CancelSession({
         onCancelled(session.sessionId, data.case as string, data.lateCancellationsRemaining as number);
       } else if (status === HTTP_STATUS_CONFLICT) {
         setCancellationCase(data.case as string);
-        setChangedMessage(data.message as string);
+        setChangedMessage(data.message ?? MESSAGE_UNKNOWN_ERROR);
         onLateCancellationsRemainingChanged(data.lateCancellationsRemaining as number);
       } else if (status === HTTP_STATUS_GONE || status === HTTP_STATUS_NOT_FOUND) {
-        setGoneMessage(data.message as string);
+        setGoneMessage(data.message ?? MESSAGE_UNKNOWN_ERROR);
       } else if (status === HTTP_STATUS_UNAUTHORIZED) {
         setOpened(false);
         onLoggedOut();
@@ -117,7 +117,15 @@ export default function CancelSession({
       <Anchor component="button" type="button" size="sm" c="red" onClick={open}>
         {LABEL_CANCEL}
       </Anchor>
-      <Modal opened={opened} onClose={goneMessage ? closeGone : () => setOpened(false)} title={TITLE_CANCEL_SESSION} centered>
+      <Modal
+        opened={opened}
+        onClose={goneMessage ? closeGone : () => setOpened(false)}
+        title={TITLE_CANCEL_SESSION}
+        centered
+        withCloseButton={!submitting}
+        closeOnEscape={!submitting}
+        closeOnClickOutside={!submitting}
+      >
         <Stack gap="sm">
           <Stack gap={0}>
             <Text fw={600}>{formatSessionDate(session.utcStart, timeZone)}</Text>
