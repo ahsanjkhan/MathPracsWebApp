@@ -77,7 +77,13 @@ def list_upcoming_sessions(student_name: str) -> Dict[str, Union[Optional[str], 
     attach_tutor_names(sessions)
 
     print(f"Listed {len(sessions)} upcoming session(s)")
-    return {RESPONSE_KEY_PHONE_NUMBER: f'+{get_username()}', RESPONSE_KEY_TIMEZONE: student_timezone, RESPONSE_KEY_DOC_URL: get_doc_url(student), RESPONSE_KEY_SESSIONS: sessions}
+    return {
+        RESPONSE_KEY_PHONE_NUMBER: f'+{get_username()}',
+        RESPONSE_KEY_TIMEZONE: student_timezone,
+        RESPONSE_KEY_DOC_URL: get_doc_url(student),
+        RESPONSE_KEY_LATE_CANCELLATIONS_REMAINING: get_late_cancellations_remaining(student_metadata),
+        RESPONSE_KEY_SESSIONS: sessions,
+    }
 
 
 @app.get(ROUTE_SESSION_HISTORY)
@@ -194,6 +200,7 @@ def build_student_summary(student_metadata: Dict, payment_doc_urls: Dict[str, Op
         RESPONSE_KEY_TIMEZONE: student_timezone,
         RESPONSE_KEY_DOC_URL: get_doc_url(student),
         RESPONSE_KEY_PAYMENT_DOC_URL: payment_doc_urls.get(student_metadata.get(DYNAMODB_KEY_PAYMENT_COLLECTED_BY)),
+        RESPONSE_KEY_LATE_CANCELLATIONS_REMAINING: get_late_cancellations_remaining(student_metadata),
         RESPONSE_KEY_UPCOMING_SESSIONS: get_upcoming_sessions(student_name, student_timezone, student, STUDENT_LIST_UPCOMING_SESSIONS_LIMIT),
     }
 
@@ -210,11 +217,12 @@ def get_upcoming_sessions(student_name: str, student_timezone: Optional[str], st
     index_name = os.environ.get(ENV_SESSIONS_SUMMARY_UTC_START_INDEX_NAME)
     now_utc = datetime.now(timezone.utc).isoformat(timespec='seconds')
     demo_summary = DEMO_SESSION_SUMMARY_FORMAT.format(student_name=student_name)
+    cancelled_session_ids = get_cancelled_session_ids(student_name)
 
     try:
         sessions = []
         for summary in (SESSION_SUMMARY_FORMAT.format(student_name=student_name), demo_summary):
-            sessions.extend(query_upcoming_sessions(index_name, summary, now_utc, limit))
+            sessions.extend(query_upcoming_sessions(index_name, summary, now_utc, limit, cancelled_session_ids))
     except Exception as e:
         print(f"Failed to query sessions index: {e}")
         emit_metric("SessionsDDB", "QueryException")
@@ -225,11 +233,32 @@ def get_upcoming_sessions(student_name: str, student_timezone: Optional[str], st
         sessions = sessions[:limit]
 
     return [{
+        RESPONSE_KEY_SESSION_ID: session[DYNAMODB_KEY_SESSION_ID],
         RESPONSE_KEY_UTC_START: session[DYNAMODB_KEY_UTC_START],
         RESPONSE_KEY_UTC_END: session[DYNAMODB_KEY_UTC_END],
         RESPONSE_KEY_IS_DEMO: session[DYNAMODB_KEY_SUMMARY] == demo_summary,
         RESPONSE_KEY_TUTOR_ID: session.get(DYNAMODB_KEY_TUTOR_ID),
     } for session in sessions]
+
+
+def get_late_cancellations_remaining(student_metadata: Dict) -> int:
+    return max(0, MAX_LATE_CANCELLATIONS - int(student_metadata.get(DYNAMODB_KEY_LATE_CANCELLATIONS_USED, 0)))
+
+
+def get_cancelled_session_ids(student_name: str) -> set:
+    query_arguments = {
+        'TableName': os.environ.get(ENV_SESSION_CANCELLATIONS_TABLE_NAME),
+        'KeyConditionExpression': '#studentName = :studentName',
+        'ProjectionExpression': '#sessionId',
+        'ExpressionAttributeNames': {'#studentName': DYNAMODB_KEY_STUDENT_NAME, '#sessionId': DYNAMODB_KEY_SESSION_ID},
+        'ExpressionAttributeValues': {':studentName': {DYNAMODB_TYPE_STRING: student_name}},
+    }
+    try:
+        return {item[DYNAMODB_KEY_SESSION_ID] for item in query_all_items(query_arguments)}
+    except Exception as e:
+        print(f"Failed to query session cancellations: {e}")
+        emit_metric("SessionCancellationsDDB", "QueryException")
+        raise
 
 
 def student_sort_key(student: Dict) -> tuple:
@@ -334,7 +363,7 @@ def parse_limit(raw_limit: Optional[str]) -> Optional[int]:
     return int(raw_limit)
 
 
-def query_upcoming_sessions(index_name: str, summary: str, now_utc: str, limit: Optional[int]) -> List[Dict]:
+def query_upcoming_sessions(index_name: str, summary: str, now_utc: str, limit: Optional[int], excluded_session_ids: frozenset = frozenset()) -> List[Dict]:
     query_arguments = {
         'TableName': os.environ.get(ENV_SESSIONS_TABLE_NAME),
         'IndexName': index_name,
@@ -348,13 +377,13 @@ def query_upcoming_sessions(index_name: str, summary: str, now_utc: str, limit: 
 
     sessions = []
     response = dynamodb_client.query(**query_arguments)
-    sessions.extend(response.get('Items', []))
+    sessions.extend(item for item in map(deserialize_item, response.get('Items', [])) if item[DYNAMODB_KEY_SESSION_ID] not in excluded_session_ids)
 
     while 'LastEvaluatedKey' in response and not (limit and len(sessions) >= limit):
         response = dynamodb_client.query(ExclusiveStartKey=response['LastEvaluatedKey'], **query_arguments)
-        sessions.extend(response.get('Items', []))
+        sessions.extend(item for item in map(deserialize_item, response.get('Items', [])) if item[DYNAMODB_KEY_SESSION_ID] not in excluded_session_ids)
 
-    return [deserialize_item(session) for session in sessions]
+    return sessions
 
 
 def query_past_sessions(index_name: str, summary: str, now_utc: str) -> List[Dict]:
@@ -427,6 +456,7 @@ def warm_up() -> None:
         query_upcoming_sessions(os.environ.get(ENV_SESSIONS_SUMMARY_UTC_START_INDEX_NAME), WARMUP_STUDENT_NAME, WARMUP_STUDENT_NAME, 1)
         get_tutor_name(WARMUP_STUDENT_NAME)
         query_transactions(WARMUP_STUDENT_NAME)
+        get_cancelled_session_ids(WARMUP_STUDENT_NAME)
         student_reads_executor.submit(deserialize_item, {}).result()
     except Exception as e:
         print(f"Warm-up failed: {e}")

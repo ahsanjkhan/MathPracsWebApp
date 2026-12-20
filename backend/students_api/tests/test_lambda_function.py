@@ -38,6 +38,7 @@ def lambda_function(monkeypatch):
     monkeypatch.setenv('TRANSACTIONS_TABLE_NAME', 'Transactions')
     monkeypatch.setenv('SESSIONS_SUMMARY_UTC_START_INDEX_NAME', INDEX_NAME)
     monkeypatch.setenv('PAYMENT_DOC_URL_PARAMETER_PREFIX', PAYMENT_DOC_URL_PARAMETER_PREFIX)
+    monkeypatch.setenv('SESSION_CANCELLATIONS_TABLE_NAME', 'SessionCancellations')
 
     with mock_aws():
         dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
@@ -82,6 +83,15 @@ def lambda_function(monkeypatch):
             AttributeDefinitions=[{'AttributeName': 'studentName', 'AttributeType': 'S'}, {'AttributeName': 'transactionKey', 'AttributeType': 'S'}],
             BillingMode='PAY_PER_REQUEST',
         )
+        cancellations_table = dynamodb.create_table(
+            TableName='SessionCancellations',
+            KeySchema=[{'AttributeName': 'studentName', 'KeyType': 'HASH'}, {'AttributeName': 'sessionId', 'KeyType': 'RANGE'}],
+            AttributeDefinitions=[{'AttributeName': 'studentName', 'AttributeType': 'S'}, {'AttributeName': 'sessionId', 'AttributeType': 'S'}],
+            BillingMode='PAY_PER_REQUEST',
+        )
+        cancellations_table.put_item(Item={'studentName': 'Isaac SAT', 'sessionId': 'cancelled-day2', 'case': 'free'})
+        cancellations_table.put_item(Item={'studentName': 'Maya', 'sessionId': 'day1', 'case': 'free'})
+
         for transaction_type, timestamp, amount, action_by in [
             ('DEBIT', '2026-12-06T18:00:03.123456+00:00', 120, 'mathpracs-student-payment-reminder'),
             ('CREDIT', '2026-12-09T15:30:00+00:00', 120, 'ahsan'),
@@ -98,7 +108,7 @@ def lambda_function(monkeypatch):
         ssm.put_parameter(Name=f'{PAYMENT_DOC_URL_PARAMETER_PREFIX}muaz', Value='https://example.com/pay-muaz', Type='String')
 
         metadata_table.put_item(Item={'studentName': 'Isaac SAT', 'studentTimezone': 'America/Chicago', 'paymentCollectedBy': 'ahsan', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': False}}})
-        metadata_table.put_item(Item={'studentName': 'Maya', 'studentTimezone': 'America/New_York', 'paymentCollectedBy': 'muaz', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
+        metadata_table.put_item(Item={'studentName': 'Maya', 'studentTimezone': 'America/New_York', 'paymentCollectedBy': 'muaz', 'lateCancellationsUsed': 2, 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
         metadata_table.put_item(Item={'studentName': 'No Timezone', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
         metadata_table.put_item(Item={'studentName': 'Not In Students', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': True}}})
         metadata_table.put_item(Item={'studentName': 'Other Kid', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {OTHER_PHONE_NUMBER: {'sessionReminders': True}}})
@@ -115,6 +125,7 @@ def lambda_function(monkeypatch):
         put_session(sessions_table, 'past-proposed', 'Isaac SAT Tutoring (Proposed)', timedelta(days=-5))
         put_session(sessions_table, 'in-progress', 'Isaac SAT Tutoring', timedelta(minutes=-30))
         put_session(sessions_table, 'day1', 'Isaac SAT Tutoring', timedelta(days=1))
+        put_session(sessions_table, 'cancelled-day2', 'Isaac SAT Tutoring', timedelta(hours=40))
         put_session(sessions_table, 'day2-demo', 'Isaac SAT Tutoring Demo', timedelta(days=2))
         put_session(sessions_table, 'day3', 'Isaac SAT Tutoring', timedelta(days=3))
         put_session(sessions_table, 'day4', 'Isaac SAT Tutoring', timedelta(days=4))
@@ -281,7 +292,7 @@ def test_sessions_include_the_tutor_name_and_nothing_else_about_the_tutor(lambda
     assert status == 200
     students = {student['studentName']: student for student in body['students']}
     assert {session['tutorName'] for session in students['Isaac SAT']['upcomingSessions']} == {'Ibrahim'}
-    assert all(set(session) == {'utcStart', 'utcEnd', 'isDemo', 'tutorName'} for session in students['Isaac SAT']['upcomingSessions'])
+    assert all(set(session) == {'sessionId', 'utcStart', 'utcEnd', 'isDemo', 'tutorName'} for session in students['Isaac SAT']['upcomingSessions'])
 
 
 def test_a_session_whose_tutor_is_not_found_has_no_tutor_name(lambda_function):
@@ -465,3 +476,37 @@ def test_payment_doc_read_failure_hides_the_link_and_emits_a_metric(lambda_funct
     assert payments_status == 200
     assert payments_body['paymentDocUrl'] is None
     assert ('PaymentDocSSM', 'GetParameterException') in emitted
+
+
+def test_upcoming_sessions_include_their_session_id(lambda_function):
+    status, body = call(lambda_function, upcoming_sessions_event('Isaac SAT'))
+
+    assert status == 200
+    assert [session['sessionId'] for session in body['sessions']] == ['day1', 'day2-demo', 'day3', 'day4']
+
+
+def test_cancelled_sessions_are_hidden_and_the_limit_is_still_filled(lambda_function):
+    status, body = call(lambda_function, upcoming_sessions_event('Isaac SAT', query={'limit': '2'}))
+
+    assert status == 200
+    assert [session['sessionId'] for session in body['sessions']] == ['day1', 'day2-demo']
+
+    _, students_body = call(lambda_function, students_event())
+    isaac = next(student for student in students_body['students'] if student['studentName'] == 'Isaac SAT')
+    assert [session['sessionId'] for session in isaac['upcomingSessions']] == ['day1', 'day2-demo', 'day3']
+
+
+def test_a_cancellation_of_another_student_does_not_hide_this_students_session(lambda_function):
+    _, body = call(lambda_function, upcoming_sessions_event('Isaac SAT'))
+
+    assert 'day1' in [session['sessionId'] for session in body['sessions']]
+
+
+def test_students_and_upcoming_sessions_return_the_courtesy_cancellations_left(lambda_function):
+    _, students_body = call(lambda_function, students_event())
+    students = {student['studentName']: student for student in students_body['students']}
+    assert students['Isaac SAT']['lateCancellationsRemaining'] == 3
+    assert students['Maya']['lateCancellationsRemaining'] == 1
+
+    _, upcoming_body = call(lambda_function, upcoming_sessions_event('Maya'))
+    assert upcoming_body['lateCancellationsRemaining'] == 1
