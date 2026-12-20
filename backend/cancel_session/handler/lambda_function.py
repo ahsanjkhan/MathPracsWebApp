@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import boto3
 import httpx
+import humanize
 from aws_lambda_powertools.event_handler import APIGatewayRestResolver, Response, content_types
 from aws_lambda_powertools.event_handler.exceptions import BadRequestError, NotFoundError, UnauthorizedError
 from aws_lambda_typing import context as lambda_context
@@ -149,7 +150,7 @@ def cancel_session(student_name: str, session_id: str) -> Response:
     print(f"Cancelled a session ({cancellation_case})")
     start_utc = datetime.fromisoformat(session[DYNAMODB_KEY_UTC_START])
     end_utc = datetime.fromisoformat(session[DYNAMODB_KEY_UTC_END])
-    notify_tutor(tutor, session[DYNAMODB_KEY_SUMMARY], start_utc, end_utc, cancellation_case, courtesy_number, is_demo_session(session, student_name))
+    notify_tutor(tutor, student_name, session[DYNAMODB_KEY_SUMMARY], start_utc, end_utc, cancellation_case, courtesy_number, is_demo_session(session, student_name))
     text_parents(student_metadata, session[DYNAMODB_KEY_SUMMARY], start_utc.astimezone(ZoneInfo(student_timezone)), end_utc.astimezone(ZoneInfo(student_timezone)), cancellation_case, courtesy_number)
 
     late_cancellations_used = courtesy_number or late_cancellations_used
@@ -438,7 +439,20 @@ def format_tutor_date_time(local_time: datetime) -> str:
     return TUTOR_DATE_TIME_FORMAT.format(date=local_time.strftime(SESSION_REMINDERS_DATE_FORMAT), time=format_session_reminders_time(local_time))
 
 
-def notify_tutor(tutor: Dict, summary: str, start_utc: datetime, end_utc: datetime, cancellation_case: str, courtesy_number: Optional[int], is_demo: bool) -> None:
+def format_parent_date(local_time: datetime) -> str:
+    return PARENT_DATE_FORMAT.format(month=local_time.strftime(PARENT_MONTH_FORMAT), day=humanize.ordinal(local_time.day), year=local_time.year)
+
+
+def courtesy_remaining_line(courtesy_number: int) -> str:
+    remaining = MAX_LATE_CANCELLATIONS - courtesy_number
+    if remaining <= 0:
+        return PARENT_COURTESY_REMAINING_NONE
+    if remaining == 1:
+        return PARENT_COURTESY_REMAINING_ONE
+    return PARENT_COURTESY_REMAINING_MANY.format(remaining=remaining)
+
+
+def notify_tutor(tutor: Dict, student_name: str, summary: str, start_utc: datetime, end_utc: datetime, cancellation_case: str, courtesy_number: Optional[int], is_demo: bool) -> None:
     channel_id = tutor.get(DYNAMODB_KEY_DISCORD_CHANNEL_ID)
     if not channel_id:
         print(f"No session reminder discord channel ID for tutor {tutor.get(DYNAMODB_KEY_TUTOR_NAME)}")
@@ -458,7 +472,7 @@ def notify_tutor(tutor: Dict, summary: str, start_utc: datetime, end_utc: dateti
         return
 
     if cancellation_case == CASE_COURTESY:
-        detail = TUTOR_DETAIL_COURTESY.format(number=courtesy_number, maximum=MAX_LATE_CANCELLATIONS)
+        detail = TUTOR_DETAIL_COURTESY.format(student_name=student_name, number=courtesy_number, maximum=MAX_LATE_CANCELLATIONS)
     elif cancellation_case == CASE_FEE:
         detail = TUTOR_DETAIL_FEE
     elif is_demo:
@@ -516,17 +530,18 @@ def text_parents(student_metadata: Dict, summary: str, local_start: datetime, lo
 
     session = PARENT_SESSION_FORMAT.format(
         summary=summary,
-        date=local_start.strftime(SESSION_REMINDERS_DATE_FORMAT),
+        date=format_parent_date(local_start),
         start=format_session_reminders_time(local_start),
         end=format_session_reminders_time(local_end),
         timezone=local_start.strftime(SESSION_REMINDERS_TIMEZONE_FORMAT),
     )
     if cancellation_case == CASE_COURTESY:
-        message_body = PARENT_TEXT_COURTESY.format(session=session, number=courtesy_number, maximum=MAX_LATE_CANCELLATIONS)
+        detail = PARENT_DETAIL_COURTESY.format(remaining=courtesy_remaining_line(courtesy_number))
     elif cancellation_case == CASE_FEE:
-        message_body = PARENT_TEXT_FEE.format(session=session)
+        detail = PARENT_DETAIL_FEE
     else:
-        message_body = PARENT_TEXT_FREE.format(session=session)
+        detail = PARENT_DETAIL_FREE
+    message_body = PARENT_TEXT.format(session=session, detail=detail)
 
     try:
         secrets = get_secrets(os.environ.get(ENV_TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME))

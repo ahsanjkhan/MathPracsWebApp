@@ -6,3 +6,4 @@ google-auth>=2.22.0
 twilio>=8.0.0
 httpx>=0.24.0
 tenacity>=8.0.0
+humanize>=4.0.0
