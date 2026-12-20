@@ -17,6 +17,14 @@ export async function postJson(path: string, body: object): Promise<ApiResponse>
   return toApiResponse(await post(path, body));
 }
 
+export async function postAuthorizedJson(path: string, body: object): Promise<ApiResponse> {
+  let response = await post(path, body);
+  if (response.status === HTTP_STATUS_UNAUTHORIZED && (await refreshLogin())) {
+    response = await post(path, body);
+  }
+  return toApiResponse(response);
+}
+
 async function refreshLogin(): Promise<boolean> {
   const response = await post(API_PATH_LOGIN_REFRESH, {});
   return response.ok;

@@ -107,7 +107,7 @@ export default function StudentPage({ onLoggedOut, onPhoneNumberLoaded }: { onLo
             <Tabs.Tab value={STUDENT_TAB_PAYMENTS}>Payments</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value={STUDENT_TAB_UPCOMING} pt="md">
-            {tab === STUDENT_TAB_UPCOMING && <UpcomingTab data={upcoming.data} loadFailed={upcoming.loadFailed} />}
+            {tab === STUDENT_TAB_UPCOMING && <UpcomingTab studentName={studentName} data={upcoming.data} loadFailed={upcoming.loadFailed} onLoggedOut={onLoggedOut} />}
           </Tabs.Panel>
           <Tabs.Panel value={STUDENT_TAB_HISTORY} pt="md">
             {tab === STUDENT_TAB_HISTORY && <HistoryPanel studentName={studentName} onLoggedOut={onLoggedOut} />}

@@ -16,11 +16,13 @@ import {
 import MonthControl from './MonthControl';
 import SessionRow from './SessionRow';
 import { UpcomingSession } from './StudentSection';
+import UpcomingSessionList from './UpcomingSessionList';
 
 export interface UpcomingSessionsResponse {
   phoneNumber: string;
   timezone: string | null;
   docUrl: string | null;
+  lateCancellationsRemaining: number;
   sessions: UpcomingSession[];
 }
 
@@ -63,27 +65,28 @@ function LoadState({ loadFailed }: { loadFailed: boolean }) {
   );
 }
 
-export function UpcomingTab({ data, loadFailed }: { data: UpcomingSessionsResponse | null; loadFailed: boolean }) {
+export function UpcomingTab({
+  studentName,
+  data,
+  loadFailed,
+  onLoggedOut,
+}: {
+  studentName: string;
+  data: UpcomingSessionsResponse | null;
+  loadFailed: boolean;
+  onLoggedOut: () => void;
+}) {
   if (!data) {
     return <LoadState loadFailed={loadFailed} />;
   }
-  const timeZone = data.timezone;
-  if (!timeZone || data.sessions.length === 0) {
-    return <Text>No upcoming sessions</Text>;
-  }
   return (
-    <Stack gap={0}>
-      {data.sessions.map((session) => (
-        <SessionRow
-          key={session.utcStart}
-          utcStart={session.utcStart}
-          utcEnd={session.utcEnd}
-          timeZone={timeZone}
-          isDemo={session.isDemo}
-          tutorName={session.tutorName}
-        />
-      ))}
-    </Stack>
+    <UpcomingSessionList
+      studentName={studentName}
+      sessions={data.sessions}
+      timeZone={data.timezone}
+      lateCancellationsRemaining={data.lateCancellationsRemaining}
+      onLoggedOut={onLoggedOut}
+    />
   );
 }
 

@@ -21,6 +21,8 @@ export const API_PATH_STUDENTS = 'students';
 export const API_PATH_UPCOMING_SESSIONS = 'sessions/upcoming';
 export const API_PATH_SESSION_HISTORY = 'sessions/history';
 export const API_PATH_PAYMENTS = 'payments';
+export const API_PATH_SESSIONS = 'sessions';
+export const API_PATH_CANCEL = 'cancel';
 
 export const STUDENT_TAB_UPCOMING = 'upcoming';
 export const STUDENT_TAB_HISTORY = 'history';
@@ -31,6 +33,13 @@ export const SESSION_KIND_DEMO = 'demo';
 export const SESSION_KIND_NO_SHOW = 'noShow';
 export const ENTRY_TYPE_CHARGE = 'charge';
 
+export const CANCELLATION_CASE_FREE = 'free';
+export const CANCELLATION_CASE_COURTESY = 'courtesy';
+export const CANCELLATION_CASE_FEE = 'fee';
+export const FREE_CANCELLATION_HOURS = 3;
+export const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
+export const TERMS_OF_SERVICE_URL = 'https://mathpracs.com/terms-of-service';
+
 export const ROUTE_HOME = '/';
 export const ROUTE_LOGIN = '/login';
 export const ROUTE_STUDENT = '/students/:studentName';
@@ -38,13 +47,28 @@ export const ROUTE_STUDENT_TAB = '/students/:studentName/:tab';
 
 export const HTTP_STATUS_UNAUTHORIZED = 401;
 export const HTTP_STATUS_NOT_FOUND = 404;
+export const HTTP_STATUS_CONFLICT = 409;
+export const HTTP_STATUS_GONE = 410;
 export const LOCALE = 'en-US';
 export const CURRENCY = 'USD';
 
 export const LABEL_DOC_LINK = 'Meeting Info & Homework Uploads';
 export const LABEL_MAKE_PAYMENT = 'Make payment';
+export const LABEL_CANCEL = 'Cancel';
+export const LABEL_KEEP_SESSION = 'Keep session';
+export const LABEL_CANCEL_SESSION = 'Cancel session';
+export const LABEL_CLOSE = 'Close';
+export const TITLE_CANCEL_SESSION = 'Cancel this session?';
 
 export const MESSAGE_UNKNOWN_ERROR = 'Something went wrong. Please try again later.';
+export const MESSAGE_SESSION_CANCELLED = 'Session cancelled.';
+export const MESSAGE_SESSION_CANCELLED_FEE = 'Session cancelled. A 50% fee applies.';
+export const NOTICE_FREE = "You can cancel this session free of charge since it's at least 3 hours away.";
+export const NOTICE_DEMO = 'Demo sessions can be cancelled free of charge at any time.';
+export const NOTICE_COURTESY = 'As a limited-time courtesy, you are able to cancel this session free of charge. However, please note that after the first 3 cancellations, a 50% fee applies going forward.';
+export const NOTICE_FEE = 'Please note that a 50% fee will apply due to a cancellation less than 3 hours from the scheduled session start time.';
+export const NOTICE_TERMS_PREFIX = 'Visit ';
+export const NOTICE_TERMS_SUFFIX = ' for more details.';
 export const MESSAGE_PAYMENTS_UPDATE_NOTE = "Charges are added every Sunday for the previous week. Payments appear once we've received them.";
 
 export const ICON_SIZE_SMALL = 14;
