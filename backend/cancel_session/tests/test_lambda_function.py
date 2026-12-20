@@ -75,7 +75,7 @@ def lambda_function(monkeypatch, tables):
     monkeypatch.setenv('SESSION_CANCELLATIONS_TABLE_NAME', 'SessionCancellations')
     monkeypatch.setenv('SESSIONS_SUMMARY_UTC_START_INDEX_NAME', INDEX_NAME)
     monkeypatch.setenv('GOOGLE_CREDENTIALS_SECRET_NAME', 'google')
-    monkeypatch.setenv('TWILIO_CREDENTIALS_SECRET_NAME', 'twilio')
+    monkeypatch.setenv('TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME', 'twilio')
     monkeypatch.setenv('DISCORD_SECRETS_ARN', 'discord')
 
     with mock_aws():

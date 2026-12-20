@@ -529,7 +529,7 @@ def text_parents(student_metadata: Dict, summary: str, local_start: datetime, lo
         message_body = PARENT_TEXT_FREE.format(session=session)
 
     try:
-        secrets = get_secrets(os.environ.get(ENV_TWILIO_CREDENTIALS_SECRET_NAME))
+        secrets = get_secrets(os.environ.get(ENV_TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME))
         twilio_client = Client(secrets[SECRET_KEY_TWILIO_API_KEY_SID], secrets[SECRET_KEY_TWILIO_API_KEY_SECRET], secrets[SECRET_KEY_TWILIO_ACCOUNT_SID])
         from_phone_number = secrets[SECRET_KEY_TWILIO_PHONE_NUMBER]
     except Exception as e:
@@ -589,7 +589,7 @@ def build_response(status_code: int, body: Dict[str, Union[str, int]]) -> Respon
 def warm_up() -> None:
     try:
         get_secrets(os.environ.get(ENV_GOOGLE_CREDENTIALS_SECRET_NAME))
-        get_secrets(os.environ.get(ENV_TWILIO_CREDENTIALS_SECRET_NAME))
+        get_secrets(os.environ.get(ENV_TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME))
         dynamodb_client.scan(TableName=os.environ.get(ENV_STUDENTS_METADATA_TABLE_NAME), Limit=1)
         dynamodb_client.get_item(
             TableName=os.environ.get(ENV_SESSION_CANCELLATIONS_TABLE_NAME),
