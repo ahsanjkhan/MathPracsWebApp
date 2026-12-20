@@ -51,16 +51,8 @@ describe('UpcomingSessionList', () => {
     expect(await screen.findByText('Manage session')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reschedule' })).toBeDisabled();
     expect(screen.getByText('Coming soon. Message us to reschedule.')).toBeInTheDocument();
-    expect(screen.getByText('Free')).toBeInTheDocument();
+    expect(screen.getByText('Fee may apply. Click to review details on the next screen.')).toBeInTheDocument();
     expect(screen.queryByText(/at least 3 hours away/)).not.toBeInTheDocument();
-  });
-
-  it('says Fee applies in Manage session when the fee applies', async () => {
-    renderList([soonSession], 0);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
-
-    expect(await screen.findByText('Fee applies')).toBeInTheDocument();
   });
 
   it('shows the courtesy cancellations used with the courtesy notice', async () => {

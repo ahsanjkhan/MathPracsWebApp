@@ -16,13 +16,12 @@ import {
   HTTP_STATUS_UNAUTHORIZED,
   LABEL_CANCEL_SESSION,
   LABEL_CLOSE,
-  LABEL_COST_FEE,
-  LABEL_COST_FREE,
   LABEL_COURTESY_CANCELLATIONS_USED,
   LABEL_KEEP_SESSION,
   LABEL_MANAGE,
   LABEL_RESCHEDULE,
   MAX_LATE_CANCELLATIONS,
+  MESSAGE_CANCEL_SESSION_HINT,
   MESSAGE_RESCHEDULE_COMING_SOON,
   MESSAGE_UNKNOWN_ERROR,
   NOTICE_COURTESY,
@@ -157,7 +156,7 @@ export default function CancelSession({
                   {LABEL_CANCEL_SESSION}
                 </Button>
                 <Text size="xs" c="dimmed" ta="center">
-                  {cancellationCase === CANCELLATION_CASE_FEE ? LABEL_COST_FEE : LABEL_COST_FREE}
+                  {MESSAGE_CANCEL_SESSION_HINT}
                 </Text>
               </Stack>
             </>
