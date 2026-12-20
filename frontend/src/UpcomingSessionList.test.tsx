@@ -115,7 +115,7 @@ describe('UpcomingSessionList', () => {
 
     await openAndConfirm();
 
-    expect(await screen.findByText('Session cancelled.')).toBeInTheDocument();
+    expect(await screen.findByText("Session cancelled. You'll receive a confirmation text shortly.")).toBeInTheDocument();
     expect(screen.getByText('No upcoming sessions')).toBeInTheDocument();
     const [url, options] = fetchMock.mock.calls[0];
     expect(String(url)).toBe('/api/students/Isaac%20SAT/sessions/far_20261221T000000Z/cancel');
@@ -128,7 +128,7 @@ describe('UpcomingSessionList', () => {
 
     await openAndConfirm();
 
-    expect(await screen.findByText('Session cancelled. A 50% fee applies.')).toBeInTheDocument();
+    expect(await screen.findByText("Session cancelled. A 50% fee applies. You'll receive a confirmation text shortly.")).toBeInTheDocument();
   });
 
   it('shows the new notice when the terms changed and posts the new case on retry', async () => {
@@ -149,7 +149,7 @@ describe('UpcomingSessionList', () => {
     expect(await screen.findByText('The cancellation terms for this session have changed. Please review them and try again.')).toBeInTheDocument();
     expect(screen.getByText(/a 50% fee will apply/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel session' }));
-    expect(await screen.findByText('Session cancelled. A 50% fee applies.')).toBeInTheDocument();
+    expect(await screen.findByText("Session cancelled. A 50% fee applies. You'll receive a confirmation text shortly.")).toBeInTheDocument();
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ body: '{"case":"fee"}' });
   });
 

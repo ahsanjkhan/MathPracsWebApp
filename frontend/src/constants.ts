@@ -67,14 +67,14 @@ export const TITLE_MANAGE_SESSION = 'Manage session';
 
 export const MESSAGE_UNKNOWN_ERROR = 'Something went wrong. Please try again later.';
 export const MESSAGE_RESCHEDULE_COMING_SOON = 'Coming soon. Message us to reschedule.';
-export const MESSAGE_SESSION_CANCELLED = 'Session cancelled.';
-export const MESSAGE_SESSION_CANCELLED_FEE = 'Session cancelled. A 50% fee applies.';
+export const MESSAGE_SESSION_CANCELLED = "Session cancelled. You'll receive a confirmation text shortly.";
+export const MESSAGE_SESSION_CANCELLED_FEE = "Session cancelled. A 50% fee applies. You'll receive a confirmation text shortly.";
 export const NOTICE_FREE = "You can cancel this session free of charge since it's at least 3 hours away.";
 export const NOTICE_DEMO = 'Demo sessions can be cancelled free of charge at any time.';
 export const NOTICE_COURTESY = 'As a limited-time courtesy, you are able to cancel this session free of charge. However, please note that after the first 3 cancellations, a 50% fee applies going forward.';
 export const NOTICE_FEE = 'Please note that a 50% fee will apply due to a cancellation less than 3 hours from the scheduled session start time.';
 export const NOTICE_TERMS_PREFIX = 'Visit ';
-export const NOTICE_TERMS_SUFFIX = ' for more details.';
+export const NOTICE_TERMS_SUFFIX = ' to learn more.';
 export const MESSAGE_PAYMENTS_UPDATE_NOTE = "Charges are added every Sunday for the previous week. Payments appear once we've received them.";
 
 export const ICON_SIZE_SMALL = 14;
