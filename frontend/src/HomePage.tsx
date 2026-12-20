@@ -39,5 +39,5 @@ export default function HomePage({ onLoggedOut, onPhoneNumberLoaded }: { onLogge
       </Center>
     );
   }
-  return <Stack>{students.map((student) => <StudentSection key={student.studentName} student={student} />)}</Stack>;
+  return <Stack>{students.map((student) => <StudentSection key={student.studentName} student={student} onLoggedOut={onLoggedOut} />)}</Stack>;
 }

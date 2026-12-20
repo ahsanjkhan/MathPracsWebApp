@@ -10,15 +10,16 @@ const student: StudentSummary = {
   timezone: 'America/Chicago',
   docUrl: 'https://docs.google.com/document/d/isaac-doc/edit',
   paymentDocUrl: 'https://docs.google.com/document/d/ahsan-payments/edit',
+  lateCancellationsRemaining: 3,
   upcomingSessions: [
-    { utcStart: '2026-12-16T00:00:00+00:00', utcEnd: '2026-12-16T01:00:00+00:00', isDemo: false, tutorName: 'Ibrahim' },
-    { utcStart: '2026-12-17T00:00:00+00:00', utcEnd: '2026-12-17T01:00:00+00:00', isDemo: true, tutorName: null },
+    { sessionId: 'event1_20261216T000000Z', utcStart: '2026-12-16T00:00:00+00:00', utcEnd: '2026-12-16T01:00:00+00:00', isDemo: false, tutorName: 'Ibrahim' },
+    { sessionId: 'event2_20261217T000000Z', utcStart: '2026-12-17T00:00:00+00:00', utcEnd: '2026-12-17T01:00:00+00:00', isDemo: true, tutorName: null },
   ],
 };
 
 describe('StudentSection', () => {
   it('shows the student, the amount owed and each session in the student timezone', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
     expect(screen.getByText('Isaac SAT')).toBeInTheDocument();
     expect(screen.getByText('Balance: $120.00 owed')).toBeInTheDocument();
@@ -28,19 +29,19 @@ describe('StudentSection', () => {
   });
 
   it('shows the Demo badge only on demo sessions', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
     expect(screen.getAllByText('Demo')).toHaveLength(1);
   });
 
   it('shows a zero balance without the word owed', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, balance: 0 }} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, balance: 0 }} onLoggedOut={() => {}} /></MemoryRouter>);
 
     expect(screen.getByText('Balance: $0.00')).toBeInTheDocument();
   });
 
   it('explains when charges and payments appear when the balance info icon is tapped', async () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
     const note = "Charges are added every Sunday for the previous week. Payments appear once we've received them.";
     expect(screen.queryByText(note)).not.toBeInTheDocument();
@@ -49,20 +50,20 @@ describe('StudentSection', () => {
   });
 
   it('says there are no upcoming sessions when there are none', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, upcomingSessions: [] }} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, upcomingSessions: [] }} onLoggedOut={() => {}} /></MemoryRouter>);
 
     expect(screen.getByText('No upcoming sessions')).toBeInTheDocument();
   });
 
   it('says there are no upcoming sessions when the student has no timezone', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, timezone: null }} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, timezone: null }} onLoggedOut={() => {}} /></MemoryRouter>);
 
     expect(screen.getByText('No upcoming sessions')).toBeInTheDocument();
     expect(screen.queryByText('Tue, Dec 15')).not.toBeInTheDocument();
   });
 
   it('shows the tutor badge only on sessions with a tutor name', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
     expect(screen.getAllByText('With Ibrahim')).toHaveLength(1);
   });
@@ -70,7 +71,7 @@ describe('StudentSection', () => {
   it('shows the full tutor name in the badge', () => {
     renderWithMantine(
       <MemoryRouter>
-        <StudentSection student={{ ...student, upcomingSessions: [{ ...student.upcomingSessions[0], tutorName: 'Shabbar' }] }} />
+        <StudentSection student={{ ...student, upcomingSessions: [{ ...student.upcomingSessions[0], tutorName: 'Shabbar' }] }} onLoggedOut={() => {}} />
       </MemoryRouter>,
     );
 
@@ -78,13 +79,13 @@ describe('StudentSection', () => {
   });
 
   it('links to the student page with View details', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
     expect(screen.getByText('View details').closest('a')).toHaveAttribute('href', '/students/Isaac%20SAT/upcoming');
   });
 
   it('opens the student\'s Google Doc in a new tab', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
     const docLink = screen.getByText('Meeting Info & Homework Uploads').closest('a');
     expect(docLink).toHaveAttribute('href', 'https://docs.google.com/document/d/isaac-doc/edit');
@@ -93,13 +94,13 @@ describe('StudentSection', () => {
   });
 
   it('shows no Google Doc button when the student has no doc', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, docUrl: null }} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, docUrl: null }} onLoggedOut={() => {}} /></MemoryRouter>);
 
     expect(screen.queryByText('Meeting Info & Homework Uploads')).not.toBeInTheDocument();
   });
 
   it('opens the payment collector\'s doc in a new tab with Make payment', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={student} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
     const paymentLink = screen.getByText('Make payment').closest('a');
     expect(paymentLink).toHaveAttribute('href', 'https://docs.google.com/document/d/ahsan-payments/edit');
@@ -108,7 +109,7 @@ describe('StudentSection', () => {
   });
 
   it('shows no Make payment button when there is no payment doc', () => {
-    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, paymentDocUrl: null }} /></MemoryRouter>);
+    renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, paymentDocUrl: null }} onLoggedOut={() => {}} /></MemoryRouter>);
 
     expect(screen.queryByText('Make payment')).not.toBeInTheDocument();
   });

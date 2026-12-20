@@ -1,3 +1,4 @@
+import { ReactNode } from 'react';
 import { Badge, Box, Divider, Group, Stack, Text } from '@mantine/core';
 import { IconCircleCheck } from '@tabler/icons-react';
 import { ICON_SIZE_SMALL } from './constants';
@@ -11,14 +12,18 @@ export interface SessionRowProps {
   isNoShow?: boolean;
   isCompleted?: boolean;
   tutorName: string | null;
+  action?: ReactNode;
 }
 
-export default function SessionRow({ utcStart, utcEnd, timeZone, isDemo, isNoShow = false, isCompleted = false, tutorName }: SessionRowProps) {
+export default function SessionRow({ utcStart, utcEnd, timeZone, isDemo, isNoShow = false, isCompleted = false, tutorName, action }: SessionRowProps) {
   return (
     <Box>
       <Divider />
       <Stack gap={4} py="xs">
-        <Text fw={600}>{formatSessionDate(utcStart, timeZone)}</Text>
+        <Group justify="space-between" wrap="nowrap">
+          <Text fw={600}>{formatSessionDate(utcStart, timeZone)}</Text>
+          {action}
+        </Group>
         <Text>{formatSessionTime(utcStart, utcEnd, timeZone)}</Text>
         {(isCompleted || isDemo || isNoShow || tutorName) && (
           <Group gap="xs">

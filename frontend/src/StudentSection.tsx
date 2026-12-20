@@ -1,12 +1,13 @@
-import { ActionIcon, Button, Card, Divider, Group, Popover, Stack, Text, Title } from '@mantine/core';
+import { ActionIcon, Button, Card, Group, Popover, Stack, Text, Title } from '@mantine/core';
 import { IconChevronRight, IconFileText, IconInfoCircle } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import { BALANCE_INFO_POPOVER_WIDTH, ICON_SIZE_SMALL, LABEL_DOC_LINK, MESSAGE_PAYMENTS_UPDATE_NOTE, STUDENT_TAB_UPCOMING } from './constants';
 import { formatBalance } from './format';
 import MakePaymentButton from './MakePaymentButton';
-import SessionRow from './SessionRow';
+import UpcomingSessionList from './UpcomingSessionList';
 
 export interface UpcomingSession {
+  sessionId: string;
   utcStart: string;
   utcEnd: string;
   isDemo: boolean;
@@ -19,10 +20,11 @@ export interface StudentSummary {
   timezone: string | null;
   docUrl: string | null;
   paymentDocUrl: string | null;
+  lateCancellationsRemaining: number;
   upcomingSessions: UpcomingSession[];
 }
 
-export default function StudentSection({ student }: { student: StudentSummary }) {
+export default function StudentSection({ student, onLoggedOut }: { student: StudentSummary; onLoggedOut: () => void }) {
   const timeZone = student.timezone;
 
   return (
@@ -49,23 +51,14 @@ export default function StudentSection({ student }: { student: StudentSummary })
         <Text size="sm" c="dimmed">
           Next sessions
         </Text>
-        {timeZone && student.upcomingSessions.length > 0 ? (
-          <Stack gap={0}>
-            {student.upcomingSessions.map((session) => (
-              <SessionRow
-                key={session.utcStart}
-                utcStart={session.utcStart}
-                utcEnd={session.utcEnd}
-                timeZone={timeZone}
-                isDemo={session.isDemo}
-                tutorName={session.tutorName}
-              />
-            ))}
-            <Divider />
-          </Stack>
-        ) : (
-          <Text>No upcoming sessions</Text>
-        )}
+        <UpcomingSessionList
+          studentName={student.studentName}
+          sessions={student.upcomingSessions}
+          timeZone={timeZone}
+          lateCancellationsRemaining={student.lateCancellationsRemaining}
+          withBottomDivider
+          onLoggedOut={onLoggedOut}
+        />
         <Stack gap="xs">
           <Button
             component={Link}
