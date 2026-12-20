@@ -37,6 +37,7 @@ export const CANCELLATION_CASE_FREE = 'free';
 export const CANCELLATION_CASE_COURTESY = 'courtesy';
 export const CANCELLATION_CASE_FEE = 'fee';
 export const FREE_CANCELLATION_HOURS = 3;
+export const MAX_LATE_CANCELLATIONS = 3;
 export const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
 export const TERMS_OF_SERVICE_URL = 'https://mathpracs.com/terms-of-service';
 
@@ -54,13 +55,19 @@ export const CURRENCY = 'USD';
 
 export const LABEL_DOC_LINK = 'Meeting Info & Homework Uploads';
 export const LABEL_MAKE_PAYMENT = 'Make payment';
-export const LABEL_CANCEL = 'Cancel';
+export const LABEL_MANAGE = 'Manage';
+export const LABEL_RESCHEDULE = 'Reschedule';
+export const LABEL_COST_FREE = 'Free';
+export const LABEL_COST_FEE = 'Fee applies';
+export const LABEL_COURTESY_CANCELLATIONS_USED = 'Courtesy cancellations used:';
 export const LABEL_KEEP_SESSION = 'Keep session';
 export const LABEL_CANCEL_SESSION = 'Cancel session';
 export const LABEL_CLOSE = 'Close';
 export const TITLE_CANCEL_SESSION = 'Cancel this session?';
+export const TITLE_MANAGE_SESSION = 'Manage session';
 
 export const MESSAGE_UNKNOWN_ERROR = 'Something went wrong. Please try again later.';
+export const MESSAGE_RESCHEDULE_COMING_SOON = 'Coming soon. Message us to reschedule.';
 export const MESSAGE_SESSION_CANCELLED = 'Session cancelled.';
 export const MESSAGE_SESSION_CANCELLED_FEE = 'Session cancelled. A 50% fee applies.';
 export const NOTICE_FREE = "You can cancel this session free of charge since it's at least 3 hours away.";

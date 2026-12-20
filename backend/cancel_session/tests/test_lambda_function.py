@@ -236,13 +236,13 @@ def test_cancelling_notifies_the_tutor_and_texts_only_the_reminder_numbers(lambd
     channel_id, post = lambda_function.discord_posts[0]
     assert channel_id == 'channel-1'
     assert post.startswith('❌ Isaac SAT Tutoring from ')
-    assert post.endswith(' PKT was cancelled by the student (free because the session was canceled at least 3 hours from the scheduled start time).')
+    assert post.endswith(' PKT was cancelled by the student.\n\nThis was a free cancellation because it was cancelled at least 3 hours before the scheduled start time.')
     assert len(lambda_function.texts) == 1
     from_phone_number, to_phone_number, text = lambda_function.texts[0]
     assert from_phone_number == '+15555550999'
     assert to_phone_number == f'+{REMINDER_PHONE_NUMBER}'
     assert text.startswith('Your Isaac SAT Tutoring session with MathPracs on ')
-    assert text.endswith(' has been cancelled. No charge applies.')
+    assert text.endswith(' has been cancelled.\n\nThere is no charge for this cancellation.\n\nVisit https://mathpracs.com/terms-of-service to learn more.')
 
 
 def test_a_demo_is_free_even_within_3_hours_and_uses_no_courtesy_cancel(lambda_function, tables):
@@ -252,7 +252,8 @@ def test_a_demo_is_free_even_within_3_hours_and_uses_no_courtesy_cancel(lambda_f
     assert body['case'] == 'free'
     assert lambda_function.calendar.calls == [('delete', 'ibrahim@calendar', 'soon-demo', 'none')]
     assert get_late_cancellations_used(tables) is None
-    assert lambda_function.discord_posts[0][1].endswith('(free because demo sessions can be canceled for free at any time).')
+    assert lambda_function.discord_posts[0][1].endswith(' was cancelled by the student.\n\nThis was a free cancellation because demo sessions can be cancelled for free at any time.')
+    assert lambda_function.texts[0][2].endswith(' has been cancelled.\n\nThere is no charge for this cancellation.\n\nVisit https://mathpracs.com/terms-of-service to learn more.')
 
 
 def test_a_late_cancel_with_courtesy_left_is_free_and_uses_one_courtesy_cancel(lambda_function, tables):
@@ -265,8 +266,8 @@ def test_a_late_cancel_with_courtesy_left_is_free_and_uses_one_courtesy_cancel(l
     assert lambda_function.calendar.calls == [('delete', 'ibrahim@calendar', 'soon', 'none')]
     assert get_late_cancellations_used(tables) == 2
     assert get_cancellation(tables, 'soon')['courtesyNumber'] == 2
-    assert lambda_function.discord_posts[0][1].endswith('(courtesy cancel even though it was canceled less than 3 hours from the scheduled start time, 2 of 3 courtesy cancellations used).')
-    assert lambda_function.texts[0][2].endswith('has been cancelled free of charge as a courtesy (2 of 3 courtesy cancellations used).')
+    assert lambda_function.discord_posts[0][1].endswith(' was cancelled by the student.\n\nThis was a courtesy cancel even though it was cancelled less than 3 hours from the scheduled start time. Isaac SAT has now used up 2 of 3 courtesy cancellations.')
+    assert lambda_function.texts[0][2].endswith(' has been cancelled.\n\nThere is no charge for this cancellation as a limited time courtesy. You have 1 more courtesy cancellation available. After that, a fee may apply.\n\nVisit https://mathpracs.com/terms-of-service to learn more.')
 
 
 def test_the_first_courtesy_cancel_works_without_a_count_on_the_student(lambda_function, tables):
@@ -275,6 +276,17 @@ def test_the_first_courtesy_cancel_works_without_a_count_on_the_student(lambda_f
     assert status == 200
     assert body['lateCancellationsRemaining'] == 2
     assert get_late_cancellations_used(tables) == 1
+    assert lambda_function.texts[0][2].endswith('\n\nThere is no charge for this cancellation as a limited time courtesy. You have 2 more courtesy cancellations available. After that, a fee may apply.\n\nVisit https://mathpracs.com/terms-of-service to learn more.')
+
+
+def test_the_last_courtesy_cancel_says_none_are_left(lambda_function, tables):
+    set_late_cancellations_used(tables, 2)
+
+    status, _ = call(lambda_function, cancel_event('soon', 'courtesy'))
+
+    assert status == 200
+    assert lambda_function.discord_posts[0][1].endswith(' Isaac SAT has now used up 3 of 3 courtesy cancellations.')
+    assert lambda_function.texts[0][2].endswith('\n\nThere is no charge for this cancellation as a limited time courtesy. You have no more courtesy cancellations available. After this, a fee may apply.\n\nVisit https://mathpracs.com/terms-of-service to learn more.')
 
 
 def test_a_late_cancel_without_courtesy_left_renames_the_event_to_a_no_show(lambda_function, tables):
@@ -287,8 +299,8 @@ def test_a_late_cancel_without_courtesy_left_renames_the_event_to_a_no_show(lamb
     assert lambda_function.calendar.calls == [('patch', 'ibrahim@calendar', 'soon', 'Isaac SAT Tutoring (no-show)', 'none')]
     assert get_late_cancellations_used(tables) == 3
     assert get_cancellation(tables, 'soon')['case'] == 'fee'
-    assert lambda_function.discord_posts[0][1].endswith('(marked as a no-show).')
-    assert lambda_function.texts[0][2].endswith('A 50% fee applies since it was cancelled less than 3 hours before the start. Visit https://mathpracs.com/terms-of-service for more details.')
+    assert lambda_function.discord_posts[0][1].endswith(' was cancelled by the student.\n\nThis has been marked as a no-show.')
+    assert lambda_function.texts[0][2].endswith(' has been cancelled.\n\nA 50% fee applies since it was cancelled less than 3 hours before the start.\n\nVisit https://mathpracs.com/terms-of-service to learn more.')
 
 
 def test_a_case_different_from_the_one_shown_changes_nothing_and_returns_the_new_case(lambda_function, tables):
@@ -500,8 +512,13 @@ def test_the_tutor_post_and_parent_text_use_the_session_reminders_date_and_time_
     status, _ = call(lambda_function, cancel_event('fixed', 'free'))
 
     assert status == 200
-    assert lambda_function.discord_posts[0][1] == '❌ Isaac SAT Tutoring from December 05 2099 @ 8:00 PM to December 05 2099 @ 9:30 PM PKT was cancelled by the student (free because the session was canceled at least 3 hours from the scheduled start time).'
-    assert lambda_function.texts[0][2] == 'Your Isaac SAT Tutoring session with MathPracs on December 05 2099 from 9:00 AM to 10:30 AM CST has been cancelled. No charge applies.'
+    assert lambda_function.discord_posts[0][1] == '❌ Isaac SAT Tutoring from December 05 2099 @ 8:00 PM to December 05 2099 @ 9:30 PM PKT was cancelled by the student.\n\nThis was a free cancellation because it was cancelled at least 3 hours before the scheduled start time.'
+    assert lambda_function.texts[0][2] == 'Your Isaac SAT Tutoring session with MathPracs on December 5th 2099 from 9:00 AM to 10:30 AM CST has been cancelled.\n\nThere is no charge for this cancellation.\n\nVisit https://mathpracs.com/terms-of-service to learn more.'
+
+
+@pytest.mark.parametrize('day, expected', [(1, 'December 1st 2099'), (2, 'December 2nd 2099'), (3, 'December 3rd 2099'), (4, 'December 4th 2099'), (11, 'December 11th 2099'), (12, 'December 12th 2099'), (13, 'December 13th 2099'), (21, 'December 21st 2099'), (22, 'December 22nd 2099'), (23, 'December 23rd 2099'), (31, 'December 31st 2099')])
+def test_the_parent_date_has_an_ordinal_day(lambda_function, day, expected):
+    assert lambda_function.format_parent_date(datetime(2099, 12, day)) == expected
 
 
 @pytest.mark.parametrize('status, body, transient', [

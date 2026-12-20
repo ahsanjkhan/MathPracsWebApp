@@ -23,8 +23,13 @@ function renderList(sessions = [farSession], lateCancellationsRemaining = 3, onL
   );
 }
 
+async function openCancelStep() {
+  fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel session' }));
+}
+
 async function openAndConfirm() {
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await openCancelStep();
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel session' }));
 }
 
@@ -38,10 +43,55 @@ afterEach(() => {
 });
 
 describe('UpcomingSessionList', () => {
+  it('opens Manage session with Reschedule greyed out and the cost under Cancel session', async () => {
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+
+    expect(await screen.findByText('Manage session')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reschedule' })).toBeDisabled();
+    expect(screen.getByText('Coming soon. Message us to reschedule.')).toBeInTheDocument();
+    expect(screen.getByText('Free')).toBeInTheDocument();
+    expect(screen.queryByText(/at least 3 hours away/)).not.toBeInTheDocument();
+  });
+
+  it('says Fee applies in Manage session when the fee applies', async () => {
+    renderList([soonSession], 0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+
+    expect(await screen.findByText('Fee applies')).toBeInTheDocument();
+  });
+
+  it('shows the courtesy cancellations used with the courtesy notice', async () => {
+    renderList([soonSession], 2);
+
+    await openCancelStep();
+
+    expect(await screen.findByText('Courtesy cancellations used: 1 of 3')).toBeInTheDocument();
+  });
+
+  it('shows all courtesy cancellations used with the fee notice', async () => {
+    renderList([soonSession], 0);
+
+    await openCancelStep();
+
+    expect(await screen.findByText('Courtesy cancellations used: 3 of 3')).toBeInTheDocument();
+  });
+
+  it('does not show the courtesy counter for a free cancel', async () => {
+    renderList();
+
+    await openCancelStep();
+
+    await screen.findByText(/at least 3 hours away/);
+    expect(screen.queryByText(/Courtesy cancellations used/)).not.toBeInTheDocument();
+  });
+
   it('shows the free notice for a session 3+ hours away', async () => {
     renderList();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openCancelStep();
     expect(await screen.findByText("You can cancel this session free of charge since it's at least 3 hours away.")).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'https://mathpracs.com/terms-of-service' })).toBeInTheDocument();
   });
@@ -49,21 +99,21 @@ describe('UpcomingSessionList', () => {
   it('shows the demo notice for a demo', async () => {
     renderList([soonDemo], 0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openCancelStep();
     expect(await screen.findByText('Demo sessions can be cancelled free of charge at any time.')).toBeInTheDocument();
   });
 
   it('shows the courtesy notice under 3 hours away while courtesy cancels remain', async () => {
     renderList([soonSession], 1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openCancelStep();
     expect(await screen.findByText(/As a limited-time courtesy/)).toBeInTheDocument();
   });
 
   it('shows the fee notice under 3 hours away with no courtesy cancels left', async () => {
     renderList([soonSession], 0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openCancelStep();
     expect(await screen.findByText(/a 50% fee will apply/)).toBeInTheDocument();
   });
 
@@ -172,8 +222,8 @@ describe('UpcomingSessionList', () => {
     vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
     renderList();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await screen.findByRole('button', { name: 'Cancel session' });
+    await openCancelStep();
+    await screen.findByText(/at least 3 hours away/);
     expect(document.querySelector('.mantine-Modal-close')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel session' }));
 
@@ -187,10 +237,10 @@ describe('UpcomingSessionList', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch');
     renderList();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await openCancelStep();
     fireEvent.click(await screen.findByRole('button', { name: 'Keep session' }));
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Manage' })).toBeInTheDocument();
   });
 });
