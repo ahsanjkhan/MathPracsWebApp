@@ -99,7 +99,7 @@ describe('UpcomingSessionList', () => {
     renderList([soonSession], 1);
 
     await openCancelStep();
-    expect(await screen.findByText(/As a limited-time courtesy/)).toBeInTheDocument();
+    expect(await screen.findByText(/a 50% fee would normally apply. As a limited-time courtesy, you can cancel it free of charge/)).toBeInTheDocument();
   });
 
   it('shows the fee notice under 3 hours away with no courtesy cancels left', async () => {
