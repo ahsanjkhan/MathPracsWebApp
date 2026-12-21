@@ -53,7 +53,7 @@ export const HTTP_STATUS_GONE = 410;
 export const LOCALE = 'en-US';
 export const CURRENCY = 'USD';
 
-export const LABEL_DOC_LINK = 'Meeting Info & Homework Uploads';
+export const LABEL_DOC_LINK = 'Meeting Info & Homework';
 export const LABEL_MAKE_PAYMENT = 'Make payment';
 export const LABEL_MANAGE = 'Manage';
 export const LABEL_RESCHEDULE = 'Reschedule';

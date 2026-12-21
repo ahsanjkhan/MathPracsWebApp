@@ -228,7 +228,7 @@ def get_upcoming_sessions(student_name: str, student_timezone: Optional[str], st
         emit_metric("SessionsDDB", "QueryException")
         raise
 
-    sessions = sorted((session for session in sessions if session.get(DYNAMODB_KEY_UTC_END)), key=lambda session: session[DYNAMODB_KEY_UTC_START])
+    sessions = sorted(sessions, key=lambda session: session[DYNAMODB_KEY_UTC_START])
     if limit:
         sessions = sessions[:limit]
 
@@ -377,11 +377,11 @@ def query_upcoming_sessions(index_name: str, summary: str, now_utc: str, limit: 
 
     sessions = []
     response = dynamodb_client.query(**query_arguments)
-    sessions.extend(item for item in map(deserialize_item, response.get('Items', [])) if item[DYNAMODB_KEY_SESSION_ID] not in excluded_session_ids)
+    sessions.extend(item for item in map(deserialize_item, response.get('Items', [])) if item.get(DYNAMODB_KEY_UTC_END) and item[DYNAMODB_KEY_SESSION_ID] not in excluded_session_ids)
 
     while 'LastEvaluatedKey' in response and not (limit and len(sessions) >= limit):
         response = dynamodb_client.query(ExclusiveStartKey=response['LastEvaluatedKey'], **query_arguments)
-        sessions.extend(item for item in map(deserialize_item, response.get('Items', [])) if item[DYNAMODB_KEY_SESSION_ID] not in excluded_session_ids)
+        sessions.extend(item for item in map(deserialize_item, response.get('Items', [])) if item.get(DYNAMODB_KEY_UTC_END) and item[DYNAMODB_KEY_SESSION_ID] not in excluded_session_ids)
 
     return sessions
 

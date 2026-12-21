@@ -49,7 +49,7 @@ export default function StudentSection({ student, onLoggedOut }: { student: Stud
           </Group>
         </Group>
         <Text size="sm" c="dimmed">
-          Next sessions
+          Next session
         </Text>
         <UpcomingSessionList
           studentName={student.studentName}
@@ -67,7 +67,7 @@ export default function StudentSection({ student, onLoggedOut }: { student: Stud
             fullWidth
             rightSection={<IconChevronRight size={ICON_SIZE_SMALL} />}
           >
-            View details
+            View all sessions and payments
           </Button>
           {student.paymentDocUrl && <MakePaymentButton paymentDocUrl={student.paymentDocUrl} />}
           {student.docUrl && (
