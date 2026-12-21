@@ -76,6 +76,7 @@ export default function StudentSection({ student, onSessionRemoved, onLoggedOut 
               variant="default"
               fullWidth
               leftSection={<IconCash size={ICON_SIZE_SMALL} />}
+              rightSection={<IconChevronRight size={ICON_SIZE_SMALL} />}
             >
               {LABEL_MAKE_PAYMENT}
             </Button>
