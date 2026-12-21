@@ -78,10 +78,10 @@ describe('StudentSection', () => {
     expect(screen.getByText('With Shabbar')).toBeInTheDocument();
   });
 
-  it('links to the student page with View all sessions and payments', () => {
+  it('links to the student page with View all sessions', () => {
     renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
-    expect(screen.getByText('View all sessions and payments').closest('a')).toHaveAttribute('href', '/students/Isaac%20SAT/upcoming');
+    expect(screen.getByText('View all sessions').closest('a')).toHaveAttribute('href', '/students/Isaac%20SAT/upcoming');
   });
 
   it('opens the student\'s Google Doc in a new tab', () => {
@@ -99,13 +99,12 @@ describe('StudentSection', () => {
     expect(screen.queryByText('Meeting Info & Homework')).not.toBeInTheDocument();
   });
 
-  it('opens the payment collector\'s doc in a new tab with Make payment', () => {
+  it('links to the student\'s Payments tab with Make payment', () => {
     renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
     const paymentLink = screen.getByText('Make payment').closest('a');
-    expect(paymentLink).toHaveAttribute('href', 'https://docs.google.com/document/d/ahsan-payments/edit');
-    expect(paymentLink).toHaveAttribute('target', '_blank');
-    expect(paymentLink).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(paymentLink).toHaveAttribute('href', '/students/Isaac%20SAT/payments');
+    expect(paymentLink).not.toHaveAttribute('target');
   });
 
   it('shows no Make payment button when there is no payment doc', () => {
