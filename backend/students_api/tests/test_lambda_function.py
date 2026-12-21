@@ -184,7 +184,7 @@ def call(lambda_function, event: dict) -> tuple:
     return response['statusCode'], json.loads(response['body'])
 
 
-def test_list_students_returns_linked_students_with_next_three_sessions(lambda_function):
+def test_list_students_returns_linked_students_with_next_session(lambda_function):
     status, body = call(lambda_function, students_event())
 
     assert status == 200
@@ -198,7 +198,7 @@ def test_list_students_returns_linked_students_with_next_three_sessions(lambda_f
     assert students['Maya']['docUrl'] is None
     assert students['No Timezone']['docUrl'] is None
     assert isaac['timezone'] == 'America/Chicago'
-    assert [session['isDemo'] for session in isaac['upcomingSessions']] == [False, True, False]
+    assert [session['isDemo'] for session in isaac['upcomingSessions']] == [False]
     starts = [session['utcStart'] for session in isaac['upcomingSessions']]
     assert starts == sorted(starts)
     assert all(start > datetime.now(timezone.utc).isoformat(timespec='seconds') for start in starts)
@@ -493,7 +493,7 @@ def test_cancelled_sessions_are_hidden_and_the_limit_is_still_filled(lambda_func
 
     _, students_body = call(lambda_function, students_event())
     isaac = next(student for student in students_body['students'] if student['studentName'] == 'Isaac SAT')
-    assert [session['sessionId'] for session in isaac['upcomingSessions']] == ['day1', 'day2-demo', 'day3']
+    assert [session['sessionId'] for session in isaac['upcomingSessions']] == ['day1']
 
 
 def test_a_cancellation_of_another_student_does_not_hide_this_students_session(lambda_function):

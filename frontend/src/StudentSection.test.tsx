@@ -78,16 +78,16 @@ describe('StudentSection', () => {
     expect(screen.getByText('With Shabbar')).toBeInTheDocument();
   });
 
-  it('links to the student page with View details', () => {
+  it('links to the student page with View all sessions and payments', () => {
     renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
-    expect(screen.getByText('View details').closest('a')).toHaveAttribute('href', '/students/Isaac%20SAT/upcoming');
+    expect(screen.getByText('View all sessions and payments').closest('a')).toHaveAttribute('href', '/students/Isaac%20SAT/upcoming');
   });
 
   it('opens the student\'s Google Doc in a new tab', () => {
     renderWithMantine(<MemoryRouter><StudentSection student={student} onLoggedOut={() => {}} /></MemoryRouter>);
 
-    const docLink = screen.getByText('Meeting Info & Homework Uploads').closest('a');
+    const docLink = screen.getByText('Meeting Info & Homework').closest('a');
     expect(docLink).toHaveAttribute('href', 'https://docs.google.com/document/d/isaac-doc/edit');
     expect(docLink).toHaveAttribute('target', '_blank');
     expect(docLink).toHaveAttribute('rel', 'noopener noreferrer');
@@ -96,7 +96,7 @@ describe('StudentSection', () => {
   it('shows no Google Doc button when the student has no doc', () => {
     renderWithMantine(<MemoryRouter><StudentSection student={{ ...student, docUrl: null }} onLoggedOut={() => {}} /></MemoryRouter>);
 
-    expect(screen.queryByText('Meeting Info & Homework Uploads')).not.toBeInTheDocument();
+    expect(screen.queryByText('Meeting Info & Homework')).not.toBeInTheDocument();
   });
 
   it('opens the payment collector\'s doc in a new tab with Make payment', () => {
