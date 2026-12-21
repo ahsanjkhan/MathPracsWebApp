@@ -1,9 +1,8 @@
 import { ActionIcon, Button, Card, Group, Popover, Stack, Text, Title } from '@mantine/core';
-import { IconChevronRight, IconFileText, IconInfoCircle } from '@tabler/icons-react';
+import { IconCash, IconChevronRight, IconFileText, IconInfoCircle } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
-import { BALANCE_INFO_POPOVER_WIDTH, ICON_SIZE_SMALL, LABEL_DOC_LINK, MESSAGE_PAYMENTS_UPDATE_NOTE, STUDENT_TAB_UPCOMING } from './constants';
+import { BALANCE_INFO_POPOVER_WIDTH, ICON_SIZE_SMALL, LABEL_DOC_LINK, LABEL_MAKE_PAYMENT, MESSAGE_PAYMENTS_UPDATE_NOTE, STUDENT_TAB_PAYMENTS, STUDENT_TAB_UPCOMING } from './constants';
 import { formatBalance } from './format';
-import MakePaymentButton from './MakePaymentButton';
 import UpcomingSessionList from './UpcomingSessionList';
 
 export interface UpcomingSession {
@@ -68,9 +67,19 @@ export default function StudentSection({ student, onSessionRemoved, onLoggedOut 
             fullWidth
             rightSection={<IconChevronRight size={ICON_SIZE_SMALL} />}
           >
-            View all sessions and payments
+            View all sessions
           </Button>
-          {student.paymentDocUrl && <MakePaymentButton paymentDocUrl={student.paymentDocUrl} />}
+          {student.paymentDocUrl && (
+            <Button
+              component={Link}
+              to={`/students/${encodeURIComponent(student.studentName)}/${STUDENT_TAB_PAYMENTS}`}
+              variant="default"
+              fullWidth
+              leftSection={<IconCash size={ICON_SIZE_SMALL} />}
+            >
+              {LABEL_MAKE_PAYMENT}
+            </Button>
+          )}
           {student.docUrl && (
             <Button
               component="a"
