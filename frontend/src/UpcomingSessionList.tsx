@@ -11,6 +11,7 @@ export interface UpcomingSessionListProps {
   timeZone: string | null;
   lateCancellationsRemaining: number;
   withBottomDivider?: boolean;
+  onSessionRemoved?: () => void;
   onLoggedOut: () => void;
 }
 
@@ -20,6 +21,7 @@ export default function UpcomingSessionList({
   timeZone,
   lateCancellationsRemaining,
   withBottomDivider = false,
+  onSessionRemoved,
   onLoggedOut,
 }: UpcomingSessionListProps) {
   const [removedSessionIds, setRemovedSessionIds] = useState<string[]>([]);
@@ -29,6 +31,7 @@ export default function UpcomingSessionList({
 
   function removeSession(sessionId: string) {
     setRemovedSessionIds((ids) => [...ids, sessionId]);
+    onSessionRemoved?.();
   }
 
   function handleCancelled(sessionId: string, cancellationCase: string, newRemaining: number) {

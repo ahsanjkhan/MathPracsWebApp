@@ -24,7 +24,7 @@ export interface StudentSummary {
   upcomingSessions: UpcomingSession[];
 }
 
-export default function StudentSection({ student, onLoggedOut }: { student: StudentSummary; onLoggedOut: () => void }) {
+export default function StudentSection({ student, onSessionRemoved, onLoggedOut }: { student: StudentSummary; onSessionRemoved?: () => void; onLoggedOut: () => void }) {
   const timeZone = student.timezone;
 
   return (
@@ -57,6 +57,7 @@ export default function StudentSection({ student, onLoggedOut }: { student: Stud
           timeZone={timeZone}
           lateCancellationsRemaining={student.lateCancellationsRemaining}
           withBottomDivider
+          onSessionRemoved={onSessionRemoved}
           onLoggedOut={onLoggedOut}
         />
         <Stack gap="xs">

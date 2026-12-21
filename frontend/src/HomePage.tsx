@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Center, Loader, Stack } from '@mantine/core';
 import { getJson } from './api';
 import { API_PATH_STUDENTS, HTTP_STATUS_UNAUTHORIZED, MESSAGE_UNKNOWN_ERROR } from './constants';
@@ -8,8 +8,8 @@ export default function HomePage({ onLoggedOut, onPhoneNumberLoaded }: { onLogge
   const [students, setStudents] = useState<StudentSummary[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  useEffect(() => {
-    async function loadStudents() {
+  const loadStudents = useCallback(() => {
+    async function load() {
       const { status, data } = await getJson(API_PATH_STUDENTS);
       if (status === HTTP_STATUS_UNAUTHORIZED) {
         onLoggedOut();
@@ -22,8 +22,12 @@ export default function HomePage({ onLoggedOut, onPhoneNumberLoaded }: { onLogge
       onPhoneNumberLoaded(data.phoneNumber as string);
       setStudents(data.students as StudentSummary[]);
     }
-    loadStudents().catch(() => setLoadFailed(true));
+    load().catch(() => setLoadFailed(true));
   }, [onLoggedOut, onPhoneNumberLoaded]);
+
+  useEffect(() => {
+    loadStudents();
+  }, [loadStudents]);
 
   if (loadFailed) {
     return (
@@ -39,5 +43,5 @@ export default function HomePage({ onLoggedOut, onPhoneNumberLoaded }: { onLogge
       </Center>
     );
   }
-  return <Stack>{students.map((student) => <StudentSection key={student.studentName} student={student} onLoggedOut={onLoggedOut} />)}</Stack>;
+  return <Stack>{students.map((student) => <StudentSection key={student.studentName} student={student} onSessionRemoved={loadStudents} onLoggedOut={onLoggedOut} />)}</Stack>;
 }
