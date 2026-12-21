@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import HomePage from './HomePage';
 import { MemoryRouter } from 'react-router-dom';
@@ -63,5 +63,30 @@ describe('HomePage', () => {
     renderWithMantine(<MemoryRouter><HomePage onLoggedOut={vi.fn()} onPhoneNumberLoaded={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText('Something went wrong. Please try again later.')).toBeInTheDocument();
+  });
+
+  it('loads the next session after the shown one is cancelled', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'));
+    const student = { studentName: 'Isaac SAT', balance: 0, timezone: 'America/Chicago', docUrl: null, paymentDocUrl: null, lateCancellationsRemaining: 3 };
+    const firstSession = { sessionId: 'first', utcStart: '2026-12-21T00:00:00Z', utcEnd: '2026-12-21T01:00:00Z', isDemo: false, tutorName: 'Shabbar' };
+    const nextSession = { sessionId: 'next', utcStart: '2026-12-22T00:00:00Z', utcEnd: '2026-12-22T01:00:00Z', isDemo: false, tutorName: 'Ibrahim' };
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(200, { phoneNumber: '+15555550100', students: [{ ...student, upcomingSessions: [firstSession] }] }))
+      .mockResolvedValueOnce(jsonResponse(200, { message: 'Session cancelled.', case: 'free', lateCancellationsRemaining: 3 }))
+      .mockResolvedValueOnce(jsonResponse(200, { phoneNumber: '+15555550100', students: [{ ...student, upcomingSessions: [nextSession] }] }));
+
+    renderWithMantine(<MemoryRouter><HomePage onLoggedOut={vi.fn()} onPhoneNumberLoaded={vi.fn()} /></MemoryRouter>);
+
+    expect(await screen.findByText('With Shabbar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel session' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel session' }));
+
+    expect(await screen.findByText('With Ibrahim')).toBeInTheDocument();
+    expect(screen.queryByText('With Shabbar')).not.toBeInTheDocument();
+    expect(screen.getByText("Session cancelled. You'll receive a confirmation text shortly.")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['/api/students', '/api/students/Isaac%20SAT/sessions/first/cancel', '/api/students']);
+    vi.useRealTimers();
   });
 });
