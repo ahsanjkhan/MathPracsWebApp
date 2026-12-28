@@ -155,11 +155,15 @@ def list_payments(student_name: str) -> Dict[str, Union[str, float, List[Dict[st
     for transaction in sorted(transactions, key=lambda item: item[DYNAMODB_KEY_TIMESTAMP], reverse=True):
         transaction_type = transaction.get(DYNAMODB_KEY_TRANSACTION_TYPE)
         amount = float(transaction.get(DYNAMODB_KEY_AMOUNT, 0))
-        if transaction_type == TRANSACTION_TYPE_DEBIT:
+        reason = transaction.get(DYNAMODB_KEY_REASON)
+        entry_reason = reason if reason in ENTRY_REASONS else ENTRY_REASON_BALANCE_ADJUSTMENT
+        if transaction_type == TRANSACTION_TYPE_DEBIT and reason == TRANSACTION_REASON_WEEKLY_CHARGE:
             week_start, week_end = get_billed_week_range(transaction[DYNAMODB_KEY_TIMESTAMP])
-            entries.append({RESPONSE_KEY_TYPE: ENTRY_TYPE_CHARGE, RESPONSE_KEY_AMOUNT: amount, RESPONSE_KEY_WEEK_START: week_start, RESPONSE_KEY_WEEK_END: week_end})
+            entries.append({RESPONSE_KEY_TYPE: ENTRY_TYPE_CHARGE, RESPONSE_KEY_REASON: entry_reason, RESPONSE_KEY_AMOUNT: amount, RESPONSE_KEY_WEEK_START: week_start, RESPONSE_KEY_WEEK_END: week_end})
+        elif transaction_type == TRANSACTION_TYPE_DEBIT:
+            entries.append({RESPONSE_KEY_TYPE: ENTRY_TYPE_CHARGE, RESPONSE_KEY_REASON: entry_reason, RESPONSE_KEY_AMOUNT: amount, RESPONSE_KEY_TIMESTAMP: transaction[DYNAMODB_KEY_TIMESTAMP]})
         elif transaction_type == TRANSACTION_TYPE_CREDIT:
-            entries.append({RESPONSE_KEY_TYPE: ENTRY_TYPE_PAYMENT, RESPONSE_KEY_AMOUNT: amount, RESPONSE_KEY_TIMESTAMP: transaction[DYNAMODB_KEY_TIMESTAMP]})
+            entries.append({RESPONSE_KEY_TYPE: ENTRY_TYPE_PAYMENT, RESPONSE_KEY_REASON: entry_reason, RESPONSE_KEY_AMOUNT: amount, RESPONSE_KEY_TIMESTAMP: transaction[DYNAMODB_KEY_TIMESTAMP]})
 
     print(f"Listed {len(entries)} charge and payment entries")
     return {
@@ -401,13 +405,14 @@ def query_transactions(student_name: str) -> List[Dict]:
     query_arguments = {
         'TableName': os.environ.get(ENV_TRANSACTIONS_TABLE_NAME),
         'KeyConditionExpression': '#studentName = :studentName',
-        'ProjectionExpression': '#transactionType, #amount, #timestamp',
+        'ProjectionExpression': '#transactionType, #amount, #timestamp, #reason',
         'Select': 'SPECIFIC_ATTRIBUTES',
         'ExpressionAttributeNames': {
             '#studentName': DYNAMODB_KEY_STUDENT_NAME,
             '#transactionType': DYNAMODB_KEY_TRANSACTION_TYPE,
             '#amount': DYNAMODB_KEY_AMOUNT,
             '#timestamp': DYNAMODB_KEY_TIMESTAMP,
+            '#reason': DYNAMODB_KEY_REASON,
         },
         'ExpressionAttributeValues': {':studentName': {DYNAMODB_TYPE_STRING: student_name}},
     }

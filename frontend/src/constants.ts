@@ -32,6 +32,13 @@ export const HISTORY_FIRST_MONTH = '2026-01';
 export const SESSION_KIND_DEMO = 'demo';
 export const SESSION_KIND_NO_SHOW = 'noShow';
 export const ENTRY_TYPE_CHARGE = 'charge';
+export const ENTRY_REASON_LABELS: Record<string, string> = {
+  weekly_charge: 'Weekly charge',
+  payment: 'Payment received',
+  correction: 'Billing correction',
+  promo: 'Promo credit',
+  balance_adjustment: 'Balance adjustment',
+};
 
 export const CANCELLATION_CASE_FREE = 'free';
 export const CANCELLATION_CASE_COURTESY = 'courtesy';

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Box, Center, Divider, Group, Loader, Paper, Stack, Text } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
-import { ENTRY_TYPE_CHARGE, ICON_SIZE_SMALL, MESSAGE_PAYMENTS_UPDATE_NOTE, MESSAGE_UNKNOWN_ERROR, SESSION_KIND_DEMO, SESSION_KIND_NO_SHOW } from './constants';
+import { ENTRY_REASON_LABELS, ENTRY_TYPE_CHARGE, ICON_SIZE_SMALL, MESSAGE_PAYMENTS_UPDATE_NOTE, MESSAGE_UNKNOWN_ERROR, SESSION_KIND_DEMO, SESSION_KIND_NO_SHOW } from './constants';
 import MakePaymentButton from './MakePaymentButton';
 import {
   formatBalance,
@@ -40,6 +40,7 @@ export interface SessionHistoryResponse {
 
 export interface PaymentEntry {
   type: string;
+  reason: string;
   amount: number;
   weekStart?: string;
   weekEnd?: string;
@@ -137,7 +138,7 @@ export function HistoryTab({ data, loadFailed }: { data: SessionHistoryResponse 
 }
 
 function entryMonth(entry: PaymentEntry, timeZone: string): string {
-  return entry.type === ENTRY_TYPE_CHARGE ? monthKeyOfDate(entry.weekEnd!) : monthKeyInTimeZone(entry.timestamp!, timeZone);
+  return entry.weekEnd ? monthKeyOfDate(entry.weekEnd) : monthKeyInTimeZone(entry.timestamp!, timeZone);
 }
 
 export function PaymentsTab({ data, loadFailed }: { data: PaymentsResponse | null; loadFailed: boolean }) {
@@ -181,9 +182,9 @@ function PaymentsList({ data }: { data: PaymentsResponse }) {
                 <Divider />
                 <Group justify="space-between" wrap="nowrap" py="xs">
                   <Stack gap={0}>
-                    <Text>{isCharge ? 'Weekly charge' : 'Payment received'}</Text>
+                    <Text>{ENTRY_REASON_LABELS[entry.reason]}</Text>
                     <Text size="sm" c="dimmed">
-                      {isCharge ? formatWeekRange(entry.weekStart!, entry.weekEnd!) : formatSessionDate(entry.timestamp!, data.timezone)}
+                      {entry.weekStart && entry.weekEnd ? formatWeekRange(entry.weekStart, entry.weekEnd) : formatSessionDate(entry.timestamp!, data.timezone)}
                     </Text>
                   </Stack>
                   <Text fw={600} c={isCharge ? undefined : 'green.7'}>

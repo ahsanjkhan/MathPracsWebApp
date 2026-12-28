@@ -52,10 +52,10 @@ describe('PaymentsTab', () => {
     balance: 120,
     paymentDocUrl: 'https://docs.google.com/document/d/ahsan-payments/edit',
     entries: [
-      { type: 'charge', amount: 90, weekStart: '2026-12-06', weekEnd: '2026-12-12' },
-      { type: 'payment', amount: 120, timestamp: '2026-12-09T15:30:00+00:00' },
-      { type: 'charge', amount: 120, weekStart: '2026-11-29', weekEnd: '2026-12-05' },
-      { type: 'charge', amount: 60, weekStart: '2026-11-22', weekEnd: '2026-11-28' },
+      { type: 'charge', reason: 'weekly_charge', amount: 90, weekStart: '2026-12-06', weekEnd: '2026-12-12' },
+      { type: 'payment', reason: 'payment', amount: 120, timestamp: '2026-12-09T15:30:00+00:00' },
+      { type: 'charge', reason: 'weekly_charge', amount: 120, weekStart: '2026-11-29', weekEnd: '2026-12-05' },
+      { type: 'charge', reason: 'weekly_charge', amount: 60, weekStart: '2026-11-22', weekEnd: '2026-11-28' },
     ],
   };
 
@@ -81,6 +81,27 @@ describe('PaymentsTab', () => {
     expect(screen.getByText('Wed, Dec 9')).toBeInTheDocument();
     expect(screen.getByText('−$120.00')).toBeInTheDocument();
   });
+
+  it('labels corrections, promos and balance adjustments by their reason, with their date and direction', () => {
+    const adjustments = [
+      { type: 'payment', reason: 'correction', amount: 25, timestamp: '2026-12-14T18:00:00+00:00' },
+      { type: 'charge', reason: 'correction', amount: 15, timestamp: '2026-12-11T18:00:00+00:00' },
+      { type: 'payment', reason: 'promo', amount: 5, timestamp: '2026-12-10T18:00:00+00:00' },
+      { type: 'payment', reason: 'balance_adjustment', amount: 45, timestamp: '2026-12-08T18:00:00+00:00' },
+    ];
+    renderWithMantine(<PaymentsTab data={{ ...payments, entries: adjustments }} loadFailed={false} />);
+
+    expect(screen.getAllByText('Billing correction')).toHaveLength(2);
+    expect(screen.getByText('−$25.00')).toBeInTheDocument();
+    expect(screen.getByText('$15.00')).toBeInTheDocument();
+    expect(screen.getByText('Fri, Dec 11')).toBeInTheDocument();
+    expect(screen.getByText('Promo credit')).toBeInTheDocument();
+    expect(screen.getByText('−$5.00')).toBeInTheDocument();
+    expect(screen.getByText('Balance adjustment')).toBeInTheDocument();
+    expect(screen.getByText('−$45.00')).toBeInTheDocument();
+    expect(screen.queryByText('Payment received')).not.toBeInTheDocument();
+  });
+
   it('opens the payment collector\'s doc in a new tab with Make payment', () => {
     renderWithMantine(<PaymentsTab data={payments} loadFailed={false} />);
 

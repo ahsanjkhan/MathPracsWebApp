@@ -92,13 +92,13 @@ def lambda_function(monkeypatch):
         cancellations_table.put_item(Item={'studentName': 'Isaac SAT', 'sessionId': 'cancelled-day2', 'case': 'free'})
         cancellations_table.put_item(Item={'studentName': 'Maya', 'sessionId': 'day1', 'case': 'free'})
 
-        for transaction_type, timestamp, amount, action_by in [
-            ('DEBIT', '2026-12-06T18:00:03.123456+00:00', 120, 'mathpracs-student-payment-reminder'),
-            ('CREDIT', '2026-12-09T15:30:00+00:00', 120, 'ahsan'),
-            ('DEBIT', '2026-12-13T18:00:02+00:00', 90, 'mathpracs-student-payment-reminder'),
-            ('DEBIT', '2026-11-29T18:00:00+00:00', 60, 'mathpracs-student-payment-reminder'),
+        for transaction_type, timestamp, amount, action_by, reason, note in [
+            ('DEBIT', '2026-12-06T18:00:03.123456+00:00', 120, 'mathpracs-student-payment-reminder', 'weekly_charge', '2026-11-29 to 2026-12-05: 60.00*2.00 for sessions'),
+            ('CREDIT', '2026-12-09T15:30:00+00:00', 120, 'ahsan', 'payment', 'Zelle'),
+            ('DEBIT', '2026-12-13T18:00:02+00:00', 90, 'mathpracs-student-payment-reminder', 'weekly_charge', '2026-12-06 to 2026-12-12: 60.00*1.50 for sessions'),
+            ('DEBIT', '2026-11-29T18:00:00+00:00', 60, 'mathpracs-student-payment-reminder', 'weekly_charge', '2026-11-22 to 2026-11-28: 60.00*1.00 for sessions'),
         ]:
-            transactions_table.put_item(Item={'studentName': 'Isaac SAT', 'transactionKey': f'{transaction_type}#{timestamp}', 'transactionType': transaction_type, 'amount': amount, 'actionBy': action_by, 'timestamp': timestamp})
+            transactions_table.put_item(Item={'studentName': 'Isaac SAT', 'transactionKey': f'{transaction_type}#{timestamp}', 'transactionType': transaction_type, 'amount': amount, 'actionBy': action_by, 'timestamp': timestamp, 'reason': reason, 'note': note})
         transactions_table.put_item(Item={'studentName': 'Other Kid', 'transactionKey': 'DEBIT#2026-12-06T18:00:00+00:00', 'transactionType': 'DEBIT', 'amount': 999, 'actionBy': 'mathpracs-student-payment-reminder', 'timestamp': '2026-12-06T18:00:00+00:00'})
 
         tutors_table.put_item(Item={'tutorId': 'tutor-1', 'tutorName': 'Ibrahim', 'displayName': 'Ibrahim Tutoring Schedule', 'balance': 500})
@@ -358,11 +358,33 @@ def test_payments_list_charges_with_their_billed_week_and_payments_without_who_c
     assert body['balance'] == 120
     assert body['timezone'] == 'America/Chicago'
     assert body['entries'] == [
-        {'type': 'charge', 'amount': 90, 'weekStart': '2026-12-06', 'weekEnd': '2026-12-12'},
-        {'type': 'payment', 'amount': 120, 'timestamp': '2026-12-09T15:30:00+00:00'},
-        {'type': 'charge', 'amount': 120, 'weekStart': '2026-11-29', 'weekEnd': '2026-12-05'},
-        {'type': 'charge', 'amount': 60, 'weekStart': '2026-11-22', 'weekEnd': '2026-11-28'},
+        {'type': 'charge', 'reason': 'weekly_charge', 'amount': 90, 'weekStart': '2026-12-06', 'weekEnd': '2026-12-12'},
+        {'type': 'payment', 'reason': 'payment', 'amount': 120, 'timestamp': '2026-12-09T15:30:00+00:00'},
+        {'type': 'charge', 'reason': 'weekly_charge', 'amount': 120, 'weekStart': '2026-11-29', 'weekEnd': '2026-12-05'},
+        {'type': 'charge', 'reason': 'weekly_charge', 'amount': 60, 'weekStart': '2026-11-22', 'weekEnd': '2026-11-28'},
     ]
+
+
+def test_payments_list_manual_adjustments_with_their_reason_and_never_say_write_off(lambda_function):
+    transactions_table = boto3.resource('dynamodb', region_name='us-east-1').Table('Transactions')
+    for transaction_type, timestamp, amount, reason in [
+        ('CREDIT', '2026-12-14T15:00:00+00:00', 25, 'correction'),
+        ('DEBIT', '2026-12-14T16:00:00+00:00', 15, 'correction'),
+        ('CREDIT', '2026-12-14T17:00:00+00:00', 5, 'promo'),
+        ('CREDIT', '2026-12-14T18:00:00+00:00', 45, 'write_off'),
+    ]:
+        transactions_table.put_item(Item={'studentName': 'Isaac SAT', 'transactionKey': f'{transaction_type}#{timestamp}', 'transactionType': transaction_type, 'amount': amount, 'actionBy': 'manual-adjustment', 'timestamp': timestamp, 'reason': reason, 'note': 'Student never paid'})
+
+    status, body = call(lambda_function, payments_event('Isaac SAT'))
+
+    assert status == 200
+    assert body['entries'][:4] == [
+        {'type': 'payment', 'reason': 'balance_adjustment', 'amount': 45, 'timestamp': '2026-12-14T18:00:00+00:00'},
+        {'type': 'payment', 'reason': 'promo', 'amount': 5, 'timestamp': '2026-12-14T17:00:00+00:00'},
+        {'type': 'charge', 'reason': 'correction', 'amount': 15, 'timestamp': '2026-12-14T16:00:00+00:00'},
+        {'type': 'payment', 'reason': 'correction', 'amount': 25, 'timestamp': '2026-12-14T15:00:00+00:00'},
+    ]
+    assert 'write_off' not in json.dumps(body)
 
 
 def test_payments_for_a_student_not_linked_to_the_phone_returns_404(lambda_function):
@@ -384,7 +406,7 @@ def test_payments_fall_back_to_the_billing_timezone_when_the_student_has_none(la
     assert body == {'timezone': 'America/Chicago', 'balance': 50, 'paymentDocUrl': None, 'entries': []}
 
 
-def test_payments_never_read_or_return_who_collected_a_payment(lambda_function):
+def test_payments_never_read_or_return_who_collected_a_payment_or_the_note(lambda_function):
     queried_items = []
     original_query_all_items = lambda_function.query_all_items
 
@@ -398,8 +420,9 @@ def test_payments_never_read_or_return_who_collected_a_payment(lambda_function):
 
     assert status == 200
     assert queried_items
-    assert all('actionBy' not in item for item in queried_items)
+    assert all('actionBy' not in item and 'note' not in item for item in queried_items)
     assert 'actionBy' not in json.dumps(body)
+    assert 'note' not in json.dumps(body)
 
 
 def test_upcoming_sessions_include_the_students_google_doc_link_and_the_logged_in_number(lambda_function):
