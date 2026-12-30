@@ -125,7 +125,7 @@ def lambda_function(monkeypatch, tables):
         tables['tutors'].put_item(Item={'tutorId': 'tutor-no-channel', 'tutorName': 'Sara', 'calendarId': 'sara@calendar'})
         tables['tutors'].put_item(Item={'tutorId': 'tutor-no-calendar', 'tutorName': 'Omar'})
         tables['tutors'].put_item(Item={'tutorId': 'tutor-no-timezone', 'tutorName': 'Ali', 'calendarId': 'ali@calendar', 'sessionRemindersDiscordChannelId': 'channel-2'})
-        tables['tutors_metadata'].put_item(Item={'tutorId': 'tutor-1', 'tutorName': 'Ibrahim', 'tutorTimezone': 'Asia/Karachi', 'hourlyRate': 10})
+        tables['tutors_metadata'].put_item(Item={'tutorId': 'tutor-1', 'tutorName': 'Ibrahim', 'tutorTimezone': 'Asia/Karachi', 'discordUserId': '123456789012345678', 'hourlyRate': 10})
         tables['tutors_metadata'].put_item(Item={'tutorId': 'tutor-no-timezone', 'tutorName': 'Ali'})
 
         tables['metadata'].put_item(Item={'studentName': 'Isaac SAT', 'studentTimezone': 'America/Chicago', 'phoneNumbers': {PHONE_NUMBER: {'sessionReminders': False}, REMINDER_PHONE_NUMBER: {'sessionReminders': True}}})
@@ -235,7 +235,7 @@ def test_cancelling_notifies_the_tutor_and_texts_only_the_reminder_numbers(lambd
     assert len(lambda_function.discord_posts) == 1
     channel_id, post = lambda_function.discord_posts[0]
     assert channel_id == 'channel-1'
-    assert post.startswith('❌ Isaac SAT Tutoring from ')
+    assert post.startswith('<@123456789012345678> ❌ Isaac SAT Tutoring from ')
     assert post.endswith(' PKT was cancelled by the student.\n\nThis was a free cancellation because it was cancelled at least 3 hours before the scheduled start time.')
     assert len(lambda_function.texts) == 1
     from_phone_number, to_phone_number, text = lambda_function.texts[0]
@@ -496,6 +496,16 @@ def test_the_parent_text_uses_the_students_timezone(lambda_function):
     assert 'CST' in text or 'CDT' in text
 
 
+def test_a_tutor_without_a_discord_user_id_gets_an_untagged_post_and_alarms(lambda_function, tables):
+    tables['tutors_metadata'].put_item(Item={'tutorId': 'tutor-1', 'tutorName': 'Ibrahim', 'tutorTimezone': 'Asia/Karachi'})
+
+    status, _ = call(lambda_function, cancel_event('far', 'free'))
+
+    assert status == 200
+    assert lambda_function.discord_posts[0][1].startswith('❌ Isaac SAT Tutoring from ')
+    assert 'TutorInfoDDB/NoDiscordUserId' in lambda_function.emitted_metrics
+
+
 def test_a_tutor_without_a_timezone_gets_no_post_but_the_cancel_still_happens(lambda_function, tables):
     status, _ = call(lambda_function, cancel_event('no-tutor-timezone', 'free'))
 
@@ -512,7 +522,7 @@ def test_the_tutor_post_and_parent_text_use_the_session_reminders_date_and_time_
     status, _ = call(lambda_function, cancel_event('fixed', 'free'))
 
     assert status == 200
-    assert lambda_function.discord_posts[0][1] == '❌ Isaac SAT Tutoring from December 05 2099 @ 8:00 PM to December 05 2099 @ 9:30 PM PKT was cancelled by the student.\n\nThis was a free cancellation because it was cancelled at least 3 hours before the scheduled start time.'
+    assert lambda_function.discord_posts[0][1] == '<@123456789012345678> ❌ Isaac SAT Tutoring from December 05 2099 @ 8:00 PM to December 05 2099 @ 9:30 PM PKT was cancelled by the student.\n\nThis was a free cancellation because it was cancelled at least 3 hours before the scheduled start time.'
     assert lambda_function.texts[0][2] == 'Your Isaac SAT Tutoring session with MathPracs on December 5th 2099 from 9:00 AM to 10:30 AM CST has been cancelled.\n\nThere is no charge for this cancellation.\n\nVisit https://mathpracs.com/terms-of-service to learn more.'
 
 

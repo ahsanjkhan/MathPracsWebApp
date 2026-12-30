@@ -421,14 +421,18 @@ def rename_calendar_event(calendar_service, calendar_id: str, session_id: str, s
     calendar_service.events().patch(calendarId=calendar_id, eventId=session_id, body={DYNAMODB_KEY_SUMMARY: summary}, sendUpdates=GOOGLE_SEND_UPDATES_NONE).execute()
 
 
-def get_tutor_timezone(tutor_id: str) -> Optional[str]:
+def get_tutor_metadata(tutor_id: str) -> Dict:
     item = dynamodb_client.get_item(
         TableName=os.environ.get(ENV_TUTORS_METADATA_TABLE_NAME),
         Key={DYNAMODB_KEY_TUTOR_ID: {DYNAMODB_TYPE_STRING: tutor_id}},
-        ProjectionExpression='#tutorId, #tutorTimezone',
-        ExpressionAttributeNames={'#tutorId': DYNAMODB_KEY_TUTOR_ID, '#tutorTimezone': DYNAMODB_KEY_TUTOR_TIMEZONE}
+        ProjectionExpression='#tutorId, #tutorTimezone, #discordUserId',
+        ExpressionAttributeNames={
+            '#tutorId': DYNAMODB_KEY_TUTOR_ID,
+            '#tutorTimezone': DYNAMODB_KEY_TUTOR_TIMEZONE,
+            '#discordUserId': DYNAMODB_KEY_DISCORD_USER_ID,
+        }
     ).get('Item')
-    return deserialize_item(item).get(DYNAMODB_KEY_TUTOR_TIMEZONE) if item else None
+    return deserialize_item(item) if item else {}
 
 
 def format_session_reminders_time(local_time: datetime) -> str:
@@ -460,16 +464,22 @@ def notify_tutor(tutor: Dict, student_name: str, summary: str, start_utc: dateti
         return
 
     try:
-        tutor_timezone = get_tutor_timezone(tutor[DYNAMODB_KEY_TUTOR_ID])
+        tutor_metadata = get_tutor_metadata(tutor[DYNAMODB_KEY_TUTOR_ID])
     except Exception as e:
         print(f"Failed to read tutor metadata from TutorsMetadataV2: {e}")
         emit_metric("TutorInfoDDB", "GetTutorMetadataException")
         return
 
+    tutor_timezone = tutor_metadata.get(DYNAMODB_KEY_TUTOR_TIMEZONE)
     if not tutor_timezone:
         print(f"Unknown timezone for tutor {tutor.get(DYNAMODB_KEY_TUTOR_NAME)}")
         emit_metric("TutorInfoDDB", "UnknownTimezone")
         return
+
+    discord_user_id = tutor_metadata.get(DYNAMODB_KEY_DISCORD_USER_ID)
+    if not discord_user_id:
+        print(f"No Discord user ID for tutor {tutor.get(DYNAMODB_KEY_TUTOR_NAME)}, posting without a tag")
+        emit_metric("TutorInfoDDB", "NoDiscordUserId")
 
     if cancellation_case == CASE_COURTESY:
         detail = TUTOR_DETAIL_COURTESY.format(student_name=student_name, number=courtesy_number, maximum=MAX_LATE_CANCELLATIONS)
@@ -485,6 +495,7 @@ def notify_tutor(tutor: Dict, student_name: str, summary: str, start_utc: dateti
         tutor_start = start_utc.astimezone(ZoneInfo(tutor_timezone))
         tutor_end = end_utc.astimezone(ZoneInfo(tutor_timezone))
         message_body = TUTOR_POST.format(
+            tag=TUTOR_TAG.format(discord_user_id=discord_user_id) if discord_user_id else '',
             summary=summary,
             start=format_tutor_date_time(tutor_start),
             end=format_tutor_date_time(tutor_end),
