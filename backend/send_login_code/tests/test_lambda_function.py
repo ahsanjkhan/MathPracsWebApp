@@ -168,3 +168,34 @@ def test_warmup_returns_without_sending(lambda_function, monkeypatch):
 
     assert lambda_function.lambda_handler({'warmup': True}, None) == {}
     assert lambda_function.sent_codes == []
+
+
+class FakeCloudWatch:
+    def __init__(self):
+        self.metrics = []
+
+    def put_metric_data(self, Namespace, MetricData):
+        self.metrics += [(Namespace, metric['MetricName'], metric['Dimensions'][0]['Value']) for metric in MetricData]
+
+
+def test_a_failure_is_counted_by_its_reason_and_for_the_whole_lambda(lambda_function, monkeypatch):
+    monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'mathpracs-web-app-send-login-code')
+    module = importlib.reload(lambda_function)
+    module.cloudwatch_client = FakeCloudWatch()
+
+    module.emit_metric('UnknownFailures', 'UnhandledException')
+
+    assert module.cloudwatch_client.metrics == [
+        ('MathPracs/WebApp', 'UnknownFailures', 'UnhandledException'),
+        ('MathPracs/WebApp', 'Failures', 'mathpracs-web-app-send-login-code'),
+    ]
+
+
+def test_login_security_metrics_do_not_count_as_failures_since_they_have_their_own_alarms(lambda_function, monkeypatch):
+    monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'mathpracs-web-app-send-login-code')
+    module = importlib.reload(lambda_function)
+    module.cloudwatch_client = FakeCloudWatch()
+
+    module.emit_metric('LoginSecurity', 'TurnstileRejected')
+
+    assert module.cloudwatch_client.metrics == [('MathPracs/WebApp', 'LoginSecurity', 'TurnstileRejected')]

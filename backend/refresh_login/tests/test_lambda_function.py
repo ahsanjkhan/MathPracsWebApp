@@ -156,3 +156,24 @@ def test_responses_have_no_cors_headers(lambda_function):
     response = refresh(lambda_function, both_cookies(id_token_for({'cognito:username': USERNAME})))
 
     assert response['headers'] == {'Content-Type': 'application/json'}
+
+
+class FakeCloudWatch:
+    def __init__(self):
+        self.metrics = []
+
+    def put_metric_data(self, Namespace, MetricData):
+        self.metrics += [(Namespace, metric['MetricName'], metric['Dimensions'][0]['Value']) for metric in MetricData]
+
+
+def test_a_failure_is_counted_by_its_reason_and_for_the_whole_lambda(lambda_function, monkeypatch):
+    monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'mathpracs-web-app-refresh-login')
+    module = importlib.reload(lambda_function)
+    module.cloudwatch_client = FakeCloudWatch()
+
+    module.emit_metric('UnknownFailures', 'UnhandledException')
+
+    assert module.cloudwatch_client.metrics == [
+        ('MathPracs/WebApp', 'UnknownFailures', 'UnhandledException'),
+        ('MathPracs/WebApp', 'Failures', 'mathpracs-web-app-refresh-login'),
+    ]

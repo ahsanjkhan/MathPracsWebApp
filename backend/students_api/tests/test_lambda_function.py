@@ -533,3 +533,24 @@ def test_students_and_upcoming_sessions_return_the_courtesy_cancellations_left(l
 
     _, upcoming_body = call(lambda_function, upcoming_sessions_event('Maya'))
     assert upcoming_body['lateCancellationsRemaining'] == 1
+
+
+class FakeCloudWatch:
+    def __init__(self):
+        self.metrics = []
+
+    def put_metric_data(self, Namespace, MetricData):
+        self.metrics += [(Namespace, metric['MetricName'], metric['Dimensions'][0]['Value']) for metric in MetricData]
+
+
+def test_a_failure_is_counted_by_its_reason_and_for_the_whole_lambda(lambda_function, monkeypatch):
+    monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'mathpracs-web-app-students-api')
+    module = importlib.reload(lambda_function)
+    module.cloudwatch_client = FakeCloudWatch()
+
+    module.emit_metric('UnknownFailures', 'UnhandledException')
+
+    assert module.cloudwatch_client.metrics == [
+        ('MathPracs/WebApp', 'UnknownFailures', 'UnhandledException'),
+        ('MathPracs/WebApp', 'Failures', 'mathpracs-web-app-students-api'),
+    ]

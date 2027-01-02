@@ -25,13 +25,14 @@ def lambda_handler(event, context):
         timestamp = message.get('StateChangeTime', '')
 
         alarm_url = build_alarm_url(alarm_name)
-        logs_lines = "\n".join(f"📋 {label} Logs: {build_logs_url(log_group, timestamp)}" for label, log_group in LOG_GROUPS)
+        lambda_name = LAMBDA_NAMES_BY_ALARM_NAME.get(alarm_name, alarm_name)
+        logs_url = build_logs_url(f"{LAMBDA_LOG_GROUP_PREFIX}{lambda_name}", timestamp)
 
         notification = (
             f"🚨 **WebApp Alarm: {alarm_name}**\n"
             f"Time: {timestamp}\n\n"
             f"🔍 Alarm: {alarm_url}\n"
-            f"{logs_lines}"
+            f"📋 Logs: {logs_url}"
         )
 
         send_discord_message(bot_token, channel_id, notification)

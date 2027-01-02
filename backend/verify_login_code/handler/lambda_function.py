@@ -16,6 +16,8 @@ from botocore.exceptions import ClientError
 from .constants import *
 
 METRICS_NAMESPACE = "MathPracs/WebApp"
+FAILURES_METRIC_NAME = "Failures"
+LOGIN_SECURITY_METRIC_NAME = "LoginSecurity"
 cloudwatch_client = boto3.client('cloudwatch')
 secretsmanager_client = boto3.client(AWS_SERVICE_SECRETSMANAGER)
 dynamodb = boto3.resource(AWS_SERVICE_DYNAMODB)
@@ -25,15 +27,20 @@ cached_client_secret = {'value': None, 'fetched_at': 0.0}
 
 def emit_metric(metric_name: str, reason: str) -> None:
     try:
-        cloudwatch_client.put_metric_data(
-            Namespace=METRICS_NAMESPACE,
-            MetricData=[{
-                'MetricName': metric_name,
-                'Dimensions': [{'Name': 'Reason', 'Value': reason}],
+        metric_data = [{
+            'MetricName': metric_name,
+            'Dimensions': [{'Name': 'Reason', 'Value': reason}],
+            'Value': 1,
+            'Unit': 'Count'
+        }]
+        if metric_name != LOGIN_SECURITY_METRIC_NAME:
+            metric_data.append({
+                'MetricName': FAILURES_METRIC_NAME,
+                'Dimensions': [{'Name': 'FunctionName', 'Value': os.environ['AWS_LAMBDA_FUNCTION_NAME']}],
                 'Value': 1,
                 'Unit': 'Count'
-            }]
-        )
+            })
+        cloudwatch_client.put_metric_data(Namespace=METRICS_NAMESPACE, MetricData=metric_data)
     except Exception as e:
         print(f"Failed to emit metric {metric_name}/{reason}: {e}")
 

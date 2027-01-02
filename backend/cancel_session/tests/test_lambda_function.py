@@ -568,3 +568,24 @@ def test_a_discord_rate_limit_waits_for_its_retry_after(lambda_function):
     retry_state.set_exception((httpx.HTTPStatusError, discord_error(429, {'Retry-After': '2.5'}), None))
 
     assert lambda_function.wait_for_discord_retry(retry_state) == 2.5
+
+
+class FakeCloudWatch:
+    def __init__(self):
+        self.metrics = []
+
+    def put_metric_data(self, Namespace, MetricData):
+        self.metrics += [(Namespace, metric['MetricName'], metric['Dimensions'][0]['Value']) for metric in MetricData]
+
+
+def test_a_failure_is_counted_by_its_reason_and_for_the_whole_lambda(lambda_function, monkeypatch):
+    monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'mathpracs-web-app-cancel-session')
+    module = importlib.reload(lambda_function)
+    module.cloudwatch_client = FakeCloudWatch()
+
+    module.emit_metric('UnknownFailures', 'UnhandledException')
+
+    assert module.cloudwatch_client.metrics == [
+        ('MathPracs/WebApp', 'UnknownFailures', 'UnhandledException'),
+        ('MathPracs/WebApp', 'Failures', 'mathpracs-web-app-cancel-session'),
+    ]
