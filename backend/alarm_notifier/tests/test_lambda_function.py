@@ -68,21 +68,20 @@ def test_an_alarm_is_posted_to_the_web_app_channel_with_links(lambda_function, p
     assert '#alarmsV2:alarm/mathpracs-web-app-login-security-number-locked' in content
 
 
-def test_every_alarm_links_the_logs_of_each_lambda_that_emits_metrics(lambda_function, posts):
-    lambda_function.lambda_handler(sns_event({'AlarmName': 'students-api-failed', 'StateChangeTime': '2026-12-17T06:00:00.000+0000'}), None)
+@pytest.mark.parametrize('alarm_name, lambda_name', [
+    ('mathpracs-web-app-students-api', 'mathpracs-web-app-students-api'),
+    ('mathpracs-web-app-cancel-session', 'mathpracs-web-app-cancel-session'),
+    ('mathpracs-web-app-number-locked', 'mathpracs-web-app-verify-login-code'),
+    ('mathpracs-web-app-code-rejected-spike', 'mathpracs-web-app-verify-login-code'),
+    ('mathpracs-web-app-turnstile-rejected-spike', 'mathpracs-web-app-send-login-code'),
+    ('mathpracs-web-app-cancel-session-lambda-errors', 'mathpracs-web-app-cancel-session'),
+])
+def test_every_alarm_links_only_the_logs_of_its_own_lambda(lambda_function, posts, alarm_name, lambda_name):
+    lambda_function.lambda_handler(sns_event({'AlarmName': alarm_name, 'StateChangeTime': '2026-12-17T06:00:00.000+0000'}), None)
 
     content = posts[0]['json']['content']
-    for label, function_name in [
-        ('Send Login Code', 'send-login-code'),
-        ('Verify Login Code', 'verify-login-code'),
-        ('Refresh Login', 'refresh-login'),
-        ('Logout', 'logout'),
-        ('Auth Challenge', 'auth-challenge'),
-        ('Students API', 'students-api'),
-        ('Cancel Session', 'cancel-session'),
-        ('Verify Service Setup', 'verify-service-setup'),
-    ]:
-        assert f'📋 {label} Logs: https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#logsV2:log-groups/log-group/%2Faws%2Flambda%2Fmathpracs-web-app-{function_name}/log-events?' in content
+    assert content.count('Logs: ') == 1
+    assert f'📋 Logs: https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#logsV2:log-groups/log-group/%2Faws%2Flambda%2F{lambda_name}/log-events?' in content
 
 
 def test_each_alarm_in_the_event_gets_its_own_message(lambda_function, posts):

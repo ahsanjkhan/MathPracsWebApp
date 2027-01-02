@@ -194,3 +194,34 @@ def test_an_invalid_number_is_rejected(lambda_function):
     status, _ = status_and_body(verify(lambda_function, CORRECT_CODE, phone_number='+1555'))
 
     assert status == 400
+
+
+class FakeCloudWatch:
+    def __init__(self):
+        self.metrics = []
+
+    def put_metric_data(self, Namespace, MetricData):
+        self.metrics += [(Namespace, metric['MetricName'], metric['Dimensions'][0]['Value']) for metric in MetricData]
+
+
+def test_a_failure_is_counted_by_its_reason_and_for_the_whole_lambda(lambda_function, monkeypatch):
+    monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'mathpracs-web-app-verify-login-code')
+    module = importlib.reload(lambda_function)
+    module.cloudwatch_client = FakeCloudWatch()
+
+    module.emit_metric('UnknownFailures', 'UnhandledException')
+
+    assert module.cloudwatch_client.metrics == [
+        ('MathPracs/WebApp', 'UnknownFailures', 'UnhandledException'),
+        ('MathPracs/WebApp', 'Failures', 'mathpracs-web-app-verify-login-code'),
+    ]
+
+
+def test_login_security_metrics_do_not_count_as_failures_since_they_have_their_own_alarms(lambda_function, monkeypatch):
+    monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'mathpracs-web-app-verify-login-code')
+    module = importlib.reload(lambda_function)
+    module.cloudwatch_client = FakeCloudWatch()
+
+    module.emit_metric('LoginSecurity', 'CodeRejected')
+
+    assert module.cloudwatch_client.metrics == [('MathPracs/WebApp', 'LoginSecurity', 'CodeRejected')]

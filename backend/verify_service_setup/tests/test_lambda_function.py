@@ -161,3 +161,24 @@ def test_only_rate_limit_and_unavailable_errors_are_retried(lambda_function):
     assert lambda_function.is_transient_twilio_error(TwilioRestException(status=503, uri='/', msg='Unavailable'))
     assert not lambda_function.is_transient_twilio_error(TwilioRestException(status=400, uri='/', msg='Bad request'))
     assert not lambda_function.is_transient_twilio_error(ValueError('not a Twilio error'))
+
+
+class FakeCloudWatch:
+    def __init__(self):
+        self.metrics = []
+
+    def put_metric_data(self, Namespace, MetricData):
+        self.metrics += [(Namespace, metric['MetricName'], metric['Dimensions'][0]['Value']) for metric in MetricData]
+
+
+def test_a_failure_is_counted_by_its_reason_and_for_the_whole_lambda(lambda_function, monkeypatch):
+    monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'mathpracs-web-app-verify-service-setup')
+    module = importlib.reload(lambda_function)
+    module.cloudwatch_client = FakeCloudWatch()
+
+    module.emit_metric('UnknownFailures', 'UnhandledException')
+
+    assert module.cloudwatch_client.metrics == [
+        ('MathPracs/WebApp', 'UnknownFailures', 'UnhandledException'),
+        ('MathPracs/WebApp', 'Failures', 'mathpracs-web-app-verify-service-setup'),
+    ]
